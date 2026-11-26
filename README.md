@@ -29,7 +29,12 @@ and Tauri 2.12.5.
 
 ## Requirements
 
-- Rust 1.90.0+ (the pinned `rust-toolchain.toml` selects 1.99.1)
+- [rustup](https://rustup.rs). It reads `rust-toolchain.toml` and installs the
+  tested toolchain (Rust 1.99.1 with `rustfmt` and `clippy`) automatically.
+  Homebrew and distribution packages ship a single moving version, do not read
+  `rust-toolchain.toml`, and cannot provide the pinned compiler.
+- Rust 1.90.0+, the minimum supported version declared by `rust-version` in
+  `Cargo.toml`. CI and releases build with the pinned 1.99.1.
 - Node 26.13.0+ and npm for the desktop UI
 - [Tauri 2 platform prerequisites](https://v2.tauri.app/start/prerequisites/)
 - Docker only for the optional protocol integration tests

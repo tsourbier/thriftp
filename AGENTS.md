@@ -40,9 +40,12 @@ SFTP. The same Rust core powers three surfaces:
 
 ## Setup
 
-Prerequisites: the Rust toolchain pinned by `rust-toolchain.toml` (1.99.1),
-Node.js 26.13.0+, the [Tauri 2 platform prerequisites](https://v2.tauri.app/start/prerequisites/),
+Prerequisites: [rustup](https://rustup.rs), which installs the toolchain pinned by
+`rust-toolchain.toml` (1.99.1 with `rustfmt` and `clippy`), Node.js 26.13.0+, the
+[Tauri 2 platform prerequisites](https://v2.tauri.app/start/prerequisites/),
 and `npm` for the desktop UI. Docker is only needed for protocol integration tests.
+Homebrew and distribution Rust packages ignore `rust-toolchain.toml` and drift from
+the pinned compiler CI uses, so do not rely on them.
 
 ```bash
 cd apps/desktop

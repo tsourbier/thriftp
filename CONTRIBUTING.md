@@ -4,7 +4,11 @@ Thriftp is a free, open-source, cross-platform desktop file transfer client.
 
 ## Development setup
 
-1. Install Rust stable, Node.js 20+, and the Tauri 2 prerequisites for your platform.
+1. Install [rustup](https://rustup.rs) so the toolchain pinned in `rust-toolchain.toml`
+   (Rust 1.99.1 plus `rustfmt` and `clippy`) is provisioned automatically. Rustup is
+   the supported installer; Homebrew and distribution packages ignore
+   `rust-toolchain.toml` and drift from the compiler CI uses. Then install Node.js
+   26.13.0+ and the Tauri 2 prerequisites for your platform.
 2. Build the Rust workspace:
 
    ```bash
