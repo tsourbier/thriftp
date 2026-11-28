@@ -7,7 +7,7 @@
   }: { events?: AuditEventView[]; valid?: boolean | null } = $props();
 </script>
 
-<section class="automation-audit" aria-label="Audit trail">
+<section class="audit" aria-label="Audit trail">
   <header>
     <h3>Audit trail</h3>
     {#if valid === true}
@@ -15,7 +15,7 @@
     {:else if valid === false}
       <span class="integrity broken">Chain broken</span>
     {:else}
-      <span class="integrity unknown">Integrity unknown</span>
+      <span class="integrity">Integrity unknown</span>
     {/if}
   </header>
   {#if events.length === 0}
@@ -47,16 +47,28 @@
 </section>
 
 <style>
-  table {
-    border-collapse: collapse;
-    width: 100%;
+  .audit {
+    display: grid;
+    gap: var(--space-8);
   }
 
-  th,
-  td {
-    text-align: left;
-    padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--border, #ddd);
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-8);
+  }
+
+  h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .integrity {
+    color: var(--text-tertiary);
+    font-size: var(--text-2xs);
   }
 
   .integrity.ok {
@@ -65,5 +77,37 @@
 
   .integrity.broken {
     color: var(--danger-text);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-xs);
+  }
+
+  th,
+  td {
+    padding: var(--space-4) var(--space-6);
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left;
+  }
+
+  th {
+    color: var(--text-tertiary);
+    font-weight: var(--weight-medium);
+  }
+
+  td {
+    color: var(--text-secondary);
+  }
+
+  tr.failed td {
+    color: var(--danger-text);
+  }
+
+  .empty {
+    margin: 0;
+    color: var(--text-tertiary);
+    font-size: var(--text-sm);
   }
 </style>

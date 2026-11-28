@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Button from "../common/Button.svelte";
+  import SelectField from "../common/SelectField.svelte";
+  import TextField from "../common/TextField.svelte";
   import type {
     ApprovalInput,
     DisconnectPolicy,
@@ -15,91 +18,108 @@
     ondeny: (requestId: string) => void;
   } = $props();
 
+  const formId = $props.id();
+
   let disconnectPolicy = $state<DisconnectPolicy>("continue");
   let directories = $state("");
   let localDirectories = $state("");
   let operations = $state("browse.list,transfers.list");
 
+  const policyOptions = [
+    { value: "continue", label: "Continue transfers" },
+    { value: "cancel", label: "Cancel transfers" }
+  ];
+
   function submit() {
     onapprove({
       requestId: request.id,
       profileIds: [],
-      directories: directories
-        .split(",")
-        .map((value) => value.trim())
-        .filter(Boolean),
-      localDirectories: localDirectories
-        .split(",")
-        .map((value) => value.trim())
-        .filter(Boolean),
-      operations: operations
-        .split(",")
-        .map((value) => value.trim())
-        .filter(Boolean),
+      directories: split(directories),
+      localDirectories: split(localDirectories),
+      operations: split(operations),
       disconnectPolicy,
       preApprove: []
     });
   }
+
+  function split(value: string): string[] {
+    return value
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  }
 </script>
 
 <form
-  class="approval-dialog"
+  class="approval"
+  id={formId}
+  aria-label={`Approve ${request.displayName}`}
   onsubmit={(event) => {
     event.preventDefault();
     submit();
   }}
 >
-  <h3>Approve {request.displayName}</h3>
-  <p class="fingerprint">{request.fingerprint}</p>
+  <header>
+    <h3>Approve {request.displayName}</h3>
+    <p class="fingerprint">{request.fingerprint}</p>
+  </header>
 
-  <label>
-    Remote directories (profile:path, comma separated)
-    <input bind:value={directories} />
-  </label>
-  <label>
-    Local directories (comma separated)
-    <input bind:value={localDirectories} />
-  </label>
-  <label>
-    Operations
-    <input bind:value={operations} />
-  </label>
-  <label>
-    On disconnect
-    <select bind:value={disconnectPolicy}>
-      <option value="continue">Continue transfers</option>
-      <option value="cancel">Cancel transfers</option>
-    </select>
-  </label>
+  <TextField
+    label="Remote directories (profile:path, comma separated)"
+    bind:value={directories}
+    monospace
+  />
+  <TextField
+    label="Local directories (comma separated)"
+    bind:value={localDirectories}
+    monospace
+  />
+  <TextField label="Operations" bind:value={operations} monospace />
+  <SelectField
+    label="On disconnect"
+    bind:value={disconnectPolicy}
+    options={policyOptions}
+  />
 
   <div class="actions">
-    <button type="submit">Approve</button>
-    <button type="button" onclick={() => ondeny(request.id)}>Deny</button>
+    <Button variant="quiet" onclick={() => ondeny(request.id)}>Deny</Button>
+    <Button variant="primary" type="submit">Approve</Button>
   </div>
 </form>
 
 <style>
-  .approval-dialog {
+  .approval {
     display: grid;
-    gap: 0.75rem;
-    padding: 1rem;
-    border: 1px solid var(--border, #ddd);
-    border-radius: 0.5rem;
+    gap: var(--space-10);
+    padding: var(--space-12);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
   }
 
-  label {
+  header {
     display: grid;
-    gap: 0.25rem;
+    gap: var(--space-4);
+  }
+
+  h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
   }
 
   .fingerprint {
-    font-family: monospace;
-    color: var(--muted, #666);
+    margin: 0;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
     overflow-wrap: anywhere;
   }
 
   .actions {
     display: flex;
-    gap: 0.5rem;
+    justify-content: flex-end;
+    gap: var(--space-8);
   }
 </style>

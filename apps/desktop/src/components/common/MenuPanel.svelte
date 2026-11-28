@@ -85,6 +85,7 @@
         aria-checked={entry.item.checked}
         aria-current={entry.item.current ? "true" : undefined}
         disabled={entry.item.disabled}
+        aria-disabled={entry.item.disabled ? "true" : undefined}
         data-menu-id={entry.item.id}
         onclick={() => choose(entry.item)}
       >
