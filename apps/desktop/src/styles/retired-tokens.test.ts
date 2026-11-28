@@ -25,6 +25,14 @@ const removed = [
   "--success"
 ];
 
+/**
+ * Layout properties a pane declares for its own descendants — the shared column
+ * grid, for instance. They are not design tokens, so they live with the pane
+ * rather than in tokens.css; the assertion below keeps a single declaration
+ * site so the header and the rows cannot drift apart.
+ */
+const paneScoped = ["--pane-grid"];
+
 function stripComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, "");
 }
@@ -95,9 +103,20 @@ describe("retired token names", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("declares every pane-scoped layout property exactly once, in the pane", () => {
+    for (const name of paneScoped) {
+      const declaring = consumers.filter(({ text }) =>
+        declaredNames(text).includes(name)
+      );
+      expect(declaring.map(({ path }) => path)).toEqual([
+        join(sourceRoot, "components", "pane", "Pane.svelte")
+      ]);
+    }
+  });
+
   it("declares every token a component references without a fallback", () => {
     const offenders = consumers.flatMap(({ path, text }) => {
-      const declared = new Set([...known, ...declaredNames(text)]);
+      const declared = new Set([...known, ...declaredNames(text), ...paneScoped]);
       return bareNames(text)
         .filter((name) => !declared.has(name))
         .map((name) => `${path}: ${name}`);

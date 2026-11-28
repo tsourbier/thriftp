@@ -47,6 +47,9 @@
 
 <style>
   .pane {
+    /* One grid for the column header and every row, so the two never drift. */
+    --pane-grid: var(--col-icon) minmax(0, 1fr) var(--col-size) var(--col-date)
+      var(--col-meta);
     flex: 1 1 0;
     display: flex;
     flex-direction: column;
@@ -54,6 +57,13 @@
     min-height: 0;
     position: relative;
     background: var(--surface-base);
+  }
+  @media (max-width: 900px) {
+    .pane {
+      --col-size: 64px;
+      --col-date: 0px;
+      --col-meta: 84px;
+    }
   }
   .pane__head {
     flex: none;

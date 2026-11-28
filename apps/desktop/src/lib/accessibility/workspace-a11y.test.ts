@@ -5,7 +5,7 @@ import Titlebar from "../../components/chrome/Titlebar.svelte";
 import StatusBar from "../../components/chrome/StatusBar.svelte";
 import BreadcrumbBar from "../../components/browser/BreadcrumbBar.svelte";
 import DualPane from "../../components/browser/DualPane.svelte";
-import PaneLinkToggle from "../../components/browser/PaneLinkToggle.svelte";
+import Toolbar from "../../components/chrome/Toolbar.svelte";
 import CommandPalette from "../../components/workspace/CommandPalette.svelte";
 import { buildEntries } from "../commands/registry";
 import { createRawSnippet } from "svelte";
@@ -96,17 +96,26 @@ describe("workspace accessibility", () => {
   });
 
   it("exposes the pane link state through an accessible toggle", async () => {
-    const ontoggle = vi.fn();
-    const { rerender } = render(PaneLinkToggle, {
-      props: { linked: false, ontoggle }
-    });
-    const link = screen.getByRole("button", { name: "Link" });
+    const onlink = vi.fn();
+    const toolbarProps = {
+      active: "local" as const,
+      connected: true,
+      onupload: vi.fn(),
+      ondownload: vi.fn(),
+      onnewfolder: vi.fn(),
+      onrename: vi.fn(),
+      ondelete: vi.fn(),
+      onlink,
+      onfilter: vi.fn(),
+      onshowhidden: vi.fn()
+    };
+    const { rerender } = render(Toolbar, { props: { ...toolbarProps, linked: false } });
+    const link = screen.getByRole("button", { name: "Link panes" });
     expect(link.getAttribute("aria-pressed")).toBe("false");
-    expect(link.getAttribute("title")).toMatch(/mirror/i);
 
-    await rerender({ linked: true, ontoggle });
-    const unlink = screen.getByRole("button", { name: "Unlink" });
-    expect(unlink.getAttribute("aria-pressed")).toBe("true");
+    await rerender({ ...toolbarProps, linked: true });
+    const linked = screen.getByRole("button", { name: "Link panes" });
+    expect(linked.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("renders the palette as a modal dialog", () => {

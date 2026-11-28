@@ -1,5 +1,13 @@
 <script lang="ts">
-  import type { FileEntryView, SortDirection, SortKey } from "../../lib/ipc/types";
+  import Icon from "../common/Icon.svelte";
+  import {
+    entryIcon,
+    kindLabel,
+    modifiedLabel,
+    permissionsLabel,
+    sizeLabel
+  } from "../../lib/browser/format";
+  import type { FileEntryView } from "../../lib/ipc/types";
 
   let {
     entries,
@@ -8,11 +16,8 @@
     selectedPath = null,
     selectedPaths = [],
     source = "local",
-    sortKey = "name",
-    sortDirection = "asc",
     onselect,
-    onopen,
-    onsort
+    onopen
   }: {
     entries: FileEntryView[];
     loading?: boolean;
@@ -20,31 +25,16 @@
     selectedPath?: string | null;
     selectedPaths?: string[];
     source?: "local" | "remote";
-    sortKey?: SortKey;
-    sortDirection?: SortDirection;
     onselect: (
       entry: FileEntryView,
       modifiers: { shift: boolean; toggle: boolean }
     ) => void;
     onopen: (entry: FileEntryView) => void;
-    onsort?: (key: SortKey) => void;
   } = $props();
 
-  function ariaSort(key: SortKey): "ascending" | "descending" | "none" {
-    if (key !== sortKey) {
-      return "none";
-    }
-    return sortDirection === "asc" ? "ascending" : "descending";
-  }
+  /** Kept in step with `--h-row` in tokens.css; the virtual window maths needs it. */
+  const rowHeight = 30;
 
-  function sortIndicator(key: SortKey): string {
-    if (key !== sortKey) {
-      return "";
-    }
-    return sortDirection === "asc" ? "▲" : "▼";
-  }
-
-  const rowHeight = 28;
   let viewportHeight = $state(360);
   let scrollTop = $state(0);
 
@@ -75,66 +65,27 @@
     viewportHeight = element.clientHeight;
   }
 
-  function icon(entry: FileEntryView) {
-    switch (entry.entryType) {
-      case "directory":
-        return "📁";
-      case "symlink":
-        return "🔗";
-      default:
-        return "📄";
-    }
+  function metaLabel(entry: FileEntryView): string {
+    return source === "local" ? kindLabel(entry) : permissionsLabel(entry);
   }
 
-  function sizeLabel(entry: FileEntryView) {
-    if (entry.size === null) {
-      return "";
-    }
-    const units = ["B", "KB", "MB", "GB", "TB"];
-    let size = entry.size;
-    let unit = 0;
-    while (size >= 1024 && unit < units.length - 1) {
-      size /= 1024;
-      unit += 1;
-    }
-    return unit === 0 ? `${size} ${units[unit]}` : `${size.toFixed(1)} ${units[unit]}`;
-  }
-
-  function dateLabel(entry: FileEntryView) {
-    if (!entry.modifiedAt) {
-      return "";
-    }
-    return new Date(entry.modifiedAt).toLocaleString();
+  function isSelected(entry: FileEntryView): boolean {
+    return selectedPaths.includes(entry.path) || entry.path === selectedPath;
   }
 </script>
 
 <div class="directory" aria-label="Directory contents">
-  <div class="header" role="row">
-    <div role="columnheader" aria-sort={ariaSort("name")}>
-      <button type="button" onclick={() => onsort?.("name")}>
-        Name <span aria-hidden="true">{sortIndicator("name")}</span>
-      </button>
-    </div>
-    <div role="columnheader" aria-sort={ariaSort("size")}>
-      <button type="button" onclick={() => onsort?.("size")}>
-        Size <span aria-hidden="true">{sortIndicator("size")}</span>
-      </button>
-    </div>
-    <div role="columnheader" aria-sort={ariaSort("date")}>
-      <button type="button" onclick={() => onsort?.("date")}>
-        Modified <span aria-hidden="true">{sortIndicator("date")}</span>
-      </button>
-    </div>
-  </div>
-
-  {#if loading && entries.length === 0}
+  {#if entries.length === 0 && listingState === "complete"}
+    <p class="status" role="status">This folder is empty.</p>
+  {:else if loading && entries.length === 0}
     <p class="status" role="status">Loading…</p>
-  {:else if entries.length === 0 && listingState === "complete"}
-    <p class="status" role="status">This directory is empty.</p>
+  {:else if entries.length === 0}
+    <p class="status" role="status">Loading…</p>
   {:else}
     <div
       class="viewport"
       role="listbox"
+      aria-multiselectable="true"
       use:measureViewport
       {onscroll}
       tabindex="0"
@@ -145,14 +96,13 @@
           {@const top = (startIndex + index) * rowHeight}
           <div
             class="row"
-            class:selected={selectedPaths.includes(entry.path) ||
-              entry.path === selectedPath}
+            class:is-dir={entry.entryType === "directory"}
+            class:is-selected={isSelected(entry)}
             role="option"
-            aria-selected={selectedPaths.includes(entry.path) ||
-              entry.path === selectedPath}
+            aria-selected={isSelected(entry)}
             tabindex="-1"
             draggable="true"
-            style="transform: translateY({top}px); height: {rowHeight}px;"
+            style="transform: translateY({top}px)"
             ondragstart={(event) =>
               event.dataTransfer?.setData(
                 "application/thriftp-entry",
@@ -170,16 +120,22 @@
               }
             }}
           >
-            <span class="name" title={entry.path}>
-              <span aria-hidden="true">{icon(entry)}</span>
-              {entry.name}
+            <span class="row__icon" aria-hidden="true">
+              <Icon name={entryIcon(entry)} size={15} />
             </span>
-            <span class="meta">{sizeLabel(entry)}</span>
-            <span class="meta">{dateLabel(entry)}</span>
+            <span class="row__name" title={entry.path}>{entry.name}</span>
+            <span class="row__size"
+              >{entry.entryType === "directory" ? "" : sizeLabel(entry.size)}</span
+            >
+            <span class="row__date">{modifiedLabel(entry.modifiedAt)}</span>
+            <span class="row__meta" title={metaLabel(entry)}>{metaLabel(entry)}</span>
           </div>
         {/each}
       </div>
     </div>
+    {#if listingState === "partial"}
+      <p class="status status--partial" role="status">Still loading…</p>
+    {/if}
   {/if}
 </div>
 
@@ -190,71 +146,88 @@
     flex-direction: column;
     min-height: 0;
   }
-  .header,
-  .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 6rem 12rem;
-    gap: 0.5rem;
-    align-items: center;
-    padding: 0 0.5rem;
-  }
-  .header {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: GrayText;
-    border-bottom: 1px solid #d0d0d0;
-    padding-bottom: 0.25rem;
-  }
-  .header button {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-  }
-  .header button:hover {
-    color: var(--text);
-  }
   .viewport {
     flex: 1;
     min-height: 0;
-    overflow: auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 3px var(--space-6);
+    outline: 0;
   }
   .row {
     position: absolute;
     left: 0;
     right: 0;
+    display: grid;
+    grid-template-columns: var(--pane-grid);
+    align-items: center;
+    height: var(--h-row);
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-base);
+    color: var(--text-primary);
+    user-select: none;
     cursor: default;
-    border-radius: 0.25rem;
   }
   .row:hover {
-    background: color-mix(in srgb, Highlight 12%, transparent);
+    background: var(--surface-hover);
   }
-  .row.selected {
-    background: Highlight;
-    color: HighlightText;
+  .row.is-selected {
+    background: var(--surface-selected);
+    color: var(--text-on-selection);
   }
-  .name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .row__icon {
+    display: grid;
+    place-items: center;
+    color: var(--text-tertiary);
   }
-  .meta {
-    font-size: 0.75rem;
-    color: GrayText;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .row.is-dir .row__icon {
+    color: var(--accent);
   }
-  .row.selected .meta {
+  .row.is-selected .row__icon {
     color: inherit;
   }
+  .row__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-right: var(--space-8);
+  }
+  .row.is-dir .row__name {
+    font-weight: var(--weight-medium);
+  }
+  .row__size,
+  .row__date,
+  .row__meta {
+    font-size: var(--text-xs);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row__size {
+    text-align: right;
+    padding-right: var(--space-16);
+  }
+  .row__meta {
+    color: var(--text-tertiary);
+    padding-right: var(--space-4);
+  }
+  .row.is-selected .row__size,
+  .row.is-selected .row__date,
+  .row.is-selected .row__meta {
+    color: inherit;
+    opacity: 0.85;
+  }
   .status {
-    padding: 1rem;
-    color: GrayText;
-    font-size: 0.85rem;
+    padding: var(--space-12);
+    color: var(--text-tertiary);
+    font-size: var(--text-sm);
+  }
+  .status--partial {
+    padding: var(--space-4) var(--space-12);
+    border-top: 1px solid var(--border-subtle);
   }
 </style>

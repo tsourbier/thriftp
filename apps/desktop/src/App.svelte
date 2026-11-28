@@ -6,7 +6,6 @@
   import HostKeyPrompt from "./components/connections/HostKeyPrompt.svelte";
   import SecurityPrompt from "./components/connections/SecurityPrompt.svelte";
   import DualPane from "./components/browser/DualPane.svelte";
-  import PaneLinkToggle from "./components/browser/PaneLinkToggle.svelte";
   import InternalPreview from "./components/previews/InternalPreview.svelte";
   import QueueManager from "./components/queue/QueueManager.svelte";
   import AutomationPanel from "./components/automation/AutomationPanel.svelte";
@@ -1141,12 +1140,6 @@
 
   const statusMessage = $derived(notice?.message ?? transferNotice ?? undefined);
 
-  const dockLabel = $derived(
-    activeTransfers + pendingTransfers === 0
-      ? "Transfers"
-      : `Transfers · ${activeTransfers + pendingTransfers}`
-  );
-
   function selectedConnectionLabel() {
     const profile = profiles.find(
       (candidate) => candidate.id === selectedConnection?.profileId
@@ -1568,17 +1561,11 @@
           {/each}
         </select>
       </label>
-      <PaneLinkToggle linked={linkPanes} ontoggle={() => (linkPanes = !linkPanes)} />
       <button type="button" onclick={() => void saveActiveAsFavorite()}>
         Save as favorite
       </button>
     </div>
   {/if}
-  <div class="toolbar-actions">
-    <button type="button" aria-expanded={dockOpen} onclick={() => (dockOpen = !dockOpen)}>
-      {dockLabel}
-    </button>
-  </div>
 {/snippet}
 
 {#snippet bannerSlot()}
@@ -1640,6 +1627,7 @@
     localPath={activeTab?.localPath ?? "."}
     tabId={activeTab?.id ?? null}
     linked={linkPanes}
+    onlink={() => (linkPanes = !linkPanes)}
     ondisconnect={() => {
       if (selectedConnection) {
         void disconnect(selectedConnection);
@@ -1666,6 +1654,9 @@
     oninspect={(entry, source) => (inspector = { source, path: entry.path })}
     ontransferstarted={refreshTransfers}
     onremotepathchange={updateActiveTabPath}
+    {dockOpen}
+    dockCount={activeTransfers + pendingTransfers}
+    ondock={() => (dockOpen = !dockOpen)}
   />
 {/snippet}
 
@@ -2056,12 +2047,6 @@
 {/if}
 
 <style>
-  .toolbar-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-6);
-    margin-left: auto;
-  }
   .preferences {
     display: grid;
     gap: 0.65rem;
