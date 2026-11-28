@@ -2005,7 +2005,7 @@
   .transport-warning {
     margin: 0;
     padding: 0.4rem 0.75rem;
-    background: var(--warning);
+    background: var(--warning-bg);
     color: var(--warning-text);
     font-size: 0.8rem;
     border-bottom: 1px solid var(--warning-text);
@@ -2016,7 +2016,7 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 0.45rem 1rem;
-    background: var(--success);
+    background: var(--success-bg);
     color: var(--success-text);
     font-size: 0.85rem;
   }

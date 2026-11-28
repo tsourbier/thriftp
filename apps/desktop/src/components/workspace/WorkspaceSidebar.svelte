@@ -192,7 +192,7 @@
     position: absolute;
     z-index: 20;
     inset: 0 auto 0 0;
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-menu);
   }
   .sidebar-head {
     display: flex;

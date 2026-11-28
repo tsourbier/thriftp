@@ -86,6 +86,6 @@
   }
 
   .danger {
-    color: var(--danger, #b00020);
+    color: var(--danger-text);
   }
 </style>
