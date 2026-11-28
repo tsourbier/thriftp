@@ -1,10 +1,14 @@
 <script lang="ts">
+  import IconButton from "../common/IconButton.svelte";
+  import Button from "../common/Button.svelte";
+  import Popover from "../common/Popover.svelte";
   import type { BrowsingSession } from "../../lib/ipc/types";
 
   let {
     tabs,
     activeId,
     labelFor,
+    identityFor,
     onselect,
     onclose,
     onadd,
@@ -16,6 +20,7 @@
     tabs: BrowsingSession[];
     activeId: string | null;
     labelFor: (tab: BrowsingSession) => string;
+    identityFor?: (tab: BrowsingSession) => string | null;
     onselect: (tab: BrowsingSession) => void;
     onclose: (tab: BrowsingSession) => void;
     onadd: () => void;
@@ -24,95 +29,223 @@
     onreopen?: () => void;
     canReopen?: boolean;
   } = $props();
+
+  function detached(tab: BrowsingSession): boolean {
+    return (
+      tab.restored &&
+      (!tab.connectionProfileId || !connectedProfileIds.includes(tab.connectionProfileId))
+    );
+  }
 </script>
 
-<div class="tabbar" role="tablist" aria-label="Browsing tabs">
-  {#each tabs as tab (tab.id)}
-    <div class="tab" class:active={tab.id === activeId} class:disconnected={tab.restored}>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab.id === activeId}
-        onclick={() => onselect(tab)}
-        title={tab.currentPath}
+<div class="tabstrip">
+  <div class="tabstrip__scroll" role="tablist" aria-label="Browsing tabs">
+    {#each tabs as tab (tab.id)}
+      <div
+        class="tab"
+        class:is-active={tab.id === activeId}
+        class:is-detached={detached(tab)}
       >
-        {labelFor(tab)}
-        {#if tab.restored && (!tab.connectionProfileId || !connectedProfileIds.includes(tab.connectionProfileId))}
-          <span class="state">disconnected</span>
-        {/if}
-      </button>
-      {#if tab.restored && onretry && (!tab.connectionProfileId || !connectedProfileIds.includes(tab.connectionProfileId))}
         <button
           type="button"
-          class="retry"
-          aria-label={`Retry ${labelFor(tab)}`}
-          onclick={() => onretry(tab)}
+          role="tab"
+          class="tab__button"
+          aria-selected={tab.id === activeId}
+          title={tab.currentPath}
+          onclick={() => onselect(tab)}
         >
-          Retry
+          <span class="tab__label">{labelFor(tab)}</span>
+          {#if identityFor?.(tab)}
+            <span class="tab__identity">{identityFor(tab)}</span>
+          {/if}
+          {#if detached(tab)}
+            <span class="tab__state">disconnected</span>
+          {/if}
         </button>
-      {/if}
-      <button
-        type="button"
-        class="close"
-        aria-label={`Close ${labelFor(tab)}`}
-        onclick={() => onclose(tab)}
-      >
-        ×
-      </button>
-    </div>
-  {/each}
-  <button type="button" class="add" onclick={onadd} aria-label="New tab">+</button>
-  {#if canReopen && onreopen}
-    <button type="button" class="add" onclick={onreopen}>Reopen</button>
-  {/if}
+        {#if detached(tab) && onretry}
+          <button
+            type="button"
+            class="tab__retry"
+            aria-label={`Retry ${labelFor(tab)}`}
+            onclick={() => onretry(tab)}
+          >
+            Retry
+          </button>
+        {/if}
+        <IconButton
+          icon="x"
+          label={`Close ${labelFor(tab)}`}
+          size="sm"
+          onclick={() => onclose(tab)}
+        />
+      </div>
+    {/each}
+  </div>
+
+  <div class="tabstrip__actions">
+    {#if canReopen && onreopen}
+      <Button size="sm" onclick={onreopen}>Reopen</Button>
+    {/if}
+    {#if tabs.length > 1}
+      <Popover label="All tabs" role="menu" align="end">
+        {#snippet trigger({ open, toggle })}
+          <IconButton
+            icon="more"
+            label="All tabs"
+            size="sm"
+            pressed={open}
+            onclick={toggle}
+          />
+        {/snippet}
+        {#snippet children({ close })}
+          {#each tabs as tab (tab.id)}
+            <button
+              type="button"
+              role="menuitem"
+              class="tabstrip__item"
+              aria-current={tab.id === activeId ? "true" : undefined}
+              onclick={() => {
+                onselect(tab);
+                close();
+              }}
+            >
+              <span class="tabstrip__item-label">{labelFor(tab)}</span>
+              {#if identityFor?.(tab)}
+                <span class="tabstrip__item-identity">{identityFor(tab)}</span>
+              {/if}
+            </button>
+          {/each}
+        {/snippet}
+      </Popover>
+    {/if}
+    <IconButton icon="folder-plus" label="New tab" size="sm" onclick={onadd} />
+  </div>
 </div>
 
 <style>
-  .tabbar {
-    display: flex;
-    align-items: stretch;
-    gap: 2px;
-    padding: 0.25rem 0.5rem 0;
-    border-bottom: 1px solid #d0d0d0;
-    overflow-x: auto;
-  }
-  .tab {
+  .tabstrip {
     display: flex;
     align-items: center;
-    border: 1px solid #d0d0d0;
-    border-bottom: none;
-    border-radius: 0.35rem 0.35rem 0 0;
-    background: color-mix(in srgb, CanvasText 4%, Canvas);
+    gap: var(--space-6);
+    height: var(--h-row);
+    padding: 0 var(--space-6);
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--surface-base);
   }
-  .tab.active {
-    background: Canvas;
-    font-weight: 600;
+
+  .tabstrip__scroll {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
-  .tab.disconnected .state {
-    color: #8a0000;
-    font-size: 0.65rem;
-    margin-left: 0.3rem;
+
+  .tab {
+    display: flex;
+    flex: none;
+    align-items: center;
+    border-radius: var(--radius-xs);
+    color: var(--text-secondary);
   }
-  .tab > button[role="tab"] {
-    border: none;
-    background: transparent;
+
+  .tab:hover {
+    background: var(--surface-hover);
+  }
+
+  .tab.is-active {
+    background: var(--surface-selected);
+    color: var(--text-primary);
+  }
+
+  .tab__button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    max-width: 190px;
+    height: 24px;
+    padding: 0 var(--space-2) 0 var(--space-8);
+    border: 0;
+    background: none;
     font: inherit;
-    font-size: 0.8rem;
-    padding: 0.3rem 0.5rem;
-    max-width: 14rem;
+    font-size: var(--text-xs);
+    color: inherit;
+  }
+
+  .tab__label {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .close {
-    border: none;
-    background: transparent;
-    font: inherit;
-    padding: 0 0.35rem;
-    color: GrayText;
+
+  .tab__identity,
+  .tab__state,
+  .tabstrip__item-identity {
+    flex: none;
+    font-size: var(--text-2xs);
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+    color: var(--text-tertiary);
   }
-  .add {
+
+  .tab.is-detached .tab__state {
+    color: var(--warning-text);
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .tab__retry {
+    height: 20px;
+    padding: 0 var(--space-6);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-xs);
+    background: var(--surface-raised);
     font: inherit;
-    margin-left: 0.25rem;
+    font-size: var(--text-2xs);
+    color: var(--text-secondary);
+  }
+
+  .tab__retry:hover {
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+
+  .tabstrip__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .tabstrip__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    width: 100%;
+    height: var(--h-row);
+    padding: 0 var(--space-10);
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: none;
+    font: inherit;
+    font-size: var(--text-xs);
+    color: var(--text-primary);
+    text-align: left;
+  }
+
+  .tabstrip__item:hover {
+    background: var(--surface-hover);
+  }
+
+  .tabstrip__item[aria-current="true"] {
+    background: var(--surface-selected);
+  }
+
+  .tabstrip__item-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

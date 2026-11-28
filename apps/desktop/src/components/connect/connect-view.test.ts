@@ -56,6 +56,39 @@ describe("ConnectView", () => {
     ]);
   });
 
+  it("reattaches a live session instead of opening a new connection", async () => {
+    const onsession = vi.fn();
+    const onconnect = vi.fn();
+    render(ConnectView, {
+      props: {
+        favorites: [serverFavorite()],
+        sessions: [
+          {
+            connectionId: "connection-9",
+            label: "Staging",
+            protocol: "sftp",
+            host: "staging.example:22"
+          }
+        ],
+        onsession,
+        onconnect
+      }
+    });
+
+    const section = screen.getByRole("region", { name: "Open sessions" });
+    await fireEvent.click(within(section).getByRole("button", { name: /^Staging/ }));
+
+    expect(onsession).toHaveBeenCalledWith(
+      expect.objectContaining({ connectionId: "connection-9" })
+    );
+    expect(onconnect).not.toHaveBeenCalled();
+  });
+
+  it("hides the open sessions section when no session is reattachable", () => {
+    render(ConnectView, { props: { favorites: [serverFavorite()], sessions: [] } });
+    expect(screen.queryByText("Open sessions")).toBeNull();
+  });
+
   it("shows an empty state when nothing is saved", () => {
     render(ConnectView, { props: { favorites: [], history: [] } });
     expect(screen.getByText("No saved servers yet")).toBeTruthy();

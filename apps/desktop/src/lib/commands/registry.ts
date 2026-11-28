@@ -7,15 +7,22 @@ import type {
 
 export type PaletteCategory = "servers" | "favorites" | "tabs" | "actions";
 
+export type PaneSide = "local" | "remote";
+
 export type PaletteAction =
   | { type: "connect-server"; favoriteId: string }
+  | { type: "resume-session"; connectionId: string }
   | { type: "navigate-favorite"; favorite: DirectoryFavorite }
   | { type: "activate-tab"; tabId: string }
+  | { type: "reopen-tab"; session: BrowsingSession }
+  | { type: "new-tab" }
   | { type: "new-connection" }
   | { type: "new-favorite" }
   | { type: "preferences" }
   | { type: "refresh-pane" }
-  | { type: "toggle-hidden" };
+  | { type: "toggle-hidden" }
+  | { type: "toggle-dock" }
+  | { type: "focus-pane"; pane: PaneSide };
 
 export type CommandPaletteEntry = {
   id: string;
@@ -35,6 +42,16 @@ export type RegistryInput = {
   recent: ConnectionHistoryEntry[];
   connectedProfileIds: string[];
   canRefresh: boolean;
+  /** Sessions still open on the transport and not bound to a tab. */
+  reopenableSessions?: ReopenableSession[];
+  closedTabs?: BrowsingSession[];
+};
+
+export type ReopenableSession = {
+  connectionId: string;
+  label: string;
+  protocol: string;
+  host: string;
 };
 
 const categoryOrder: PaletteCategory[] = ["servers", "favorites", "tabs", "actions"];
@@ -78,7 +95,60 @@ export function buildEntries(input: RegistryInput): CommandPaletteEntry[] {
     enabled: true,
     action: { type: "activate-tab" as const, tabId: tab.id }
   }));
+  const resumeable = (input.reopenableSessions ?? []).map((session) => ({
+    id: `session:${session.connectionId}`,
+    label: session.label,
+    category: "servers" as const,
+    subtitle: `Open session · ${session.protocol} · ${session.host}`,
+    keywords: [session.host, session.protocol, "session", "resume", "attach"],
+    enabled: true,
+    action: { type: "resume-session" as const, connectionId: session.connectionId }
+  }));
+  const closed = (input.closedTabs ?? []).map((session) => ({
+    id: `closed:${session.id}`,
+    label: session.currentPath,
+    category: "tabs" as const,
+    subtitle: "Recently closed tab",
+    keywords: [session.currentPath, "reopen", "closed", "restore"],
+    enabled: true,
+    action: { type: "reopen-tab" as const, session }
+  }));
   const actions: CommandPaletteEntry[] = [
+    {
+      id: "action:new-tab",
+      label: "New tab",
+      category: "actions",
+      keywords: ["open", "duplicate"],
+      enabled: true,
+      action: { type: "new-tab" }
+    },
+    {
+      id: "action:toggle-dock",
+      label: "Toggle transfer dock",
+      category: "actions",
+      keywords: ["queue", "transfers", "collapse", "expand"],
+      enabled: true,
+      action: { type: "toggle-dock" }
+    },
+    {
+      id: "action:focus-local",
+      label: "Focus local pane",
+      category: "actions",
+      keywords: ["left", "focus", "pane"],
+      enabled: true,
+      action: { type: "focus-pane", pane: "local" }
+    },
+    {
+      id: "action:focus-remote",
+      label: "Focus remote pane",
+      category: "actions",
+      keywords: ["right", "focus", "pane"],
+      enabled: input.connectedProfileIds.length > 0,
+      ...(input.connectedProfileIds.length > 0
+        ? {}
+        : { disabledReason: "Connect to a server first." }),
+      action: { type: "focus-pane", pane: "remote" }
+    },
     {
       id: "action:new-connection",
       label: "New connection",
@@ -121,7 +191,7 @@ export function buildEntries(input: RegistryInput): CommandPaletteEntry[] {
       action: { type: "toggle-hidden" }
     }
   ];
-  return [...servers, ...favorites, ...tabs, ...actions];
+  return [...servers, ...resumeable, ...favorites, ...tabs, ...closed, ...actions];
 }
 
 export function searchEntries(
