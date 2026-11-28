@@ -49,7 +49,7 @@ versus `pane/*` and `dock/*`), so either order is valid.
 attributable.
 
 - [X] T001 Create and switch to branch `007-desktop-prototype-port` from `master`, and confirm `git status --porcelain design/` is empty so the frozen references are provably untouched
-- [ ] T002 Run the full gate set from [quickstart.md](./quickstart.md) on the unmodified tree and record the baseline result in the pull-request description
+- [X] T002 Run the full gate set from [quickstart.md](./quickstart.md) on the unmodified tree and record the baseline result in the pull-request description
 - [X] T003 Create the new source directories `styles/`, `components/chrome/`, `components/pane/`, `components/connect/`, `components/dock/`, `lib/platform/`, `lib/connect/` and confirm `lib/theme/apply.ts` already resolves `system|light|dark`
 
 ---
