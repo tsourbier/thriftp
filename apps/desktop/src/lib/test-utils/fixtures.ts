@@ -6,6 +6,7 @@ import type {
   ServerFavoriteView,
   SshKeyCandidate,
   SshKeyValidation,
+  TransferView,
   WorkspaceLayout
 } from "../ipc/types";
 
@@ -127,6 +128,31 @@ export function fileEntry(overrides: Partial<FileEntryView> = {}): FileEntryView
       serverSideDelete: true,
       maxPathLength: null
     },
+    ...overrides
+  };
+}
+
+export function transferView(overrides: Partial<TransferView> = {}): TransferView {
+  return {
+    id: "transfer-1",
+    direction: "upload",
+    connectionProfileId: "profile-1",
+    sourcePath: "/local/report.txt",
+    destinationPath: "/srv/www/report.txt",
+    totalBytes: 2048,
+    transferredBytes: 1024,
+    state: "active",
+    priority: "normal",
+    order: 0,
+    speedBytesPerSecond: 1024,
+    estimatedRemainingSeconds: 1,
+    resumable: true,
+    partialDataId: null,
+    error: null,
+    createdAt: now,
+    updatedAt: now,
+    startedAt: now,
+    completedAt: null,
     ...overrides
   };
 }

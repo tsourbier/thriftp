@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import DualPane from "./DualPane.svelte";
+  import PaneWorkspaceHarness from "./pane-workspace.harness.svelte";
   import type { SortKey } from "../../lib/ipc/types";
 
   type ViewSettings = {
@@ -41,7 +41,7 @@
   }
 </script>
 
-<DualPane
+<PaneWorkspaceHarness
   {connectionId}
   tabId={activeTab.id}
   remotePath="."

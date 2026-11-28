@@ -5,9 +5,10 @@
   import CredentialPrompt from "./components/connections/CredentialPrompt.svelte";
   import HostKeyPrompt from "./components/connections/HostKeyPrompt.svelte";
   import SecurityPrompt from "./components/connections/SecurityPrompt.svelte";
-  import DualPane from "./components/browser/DualPane.svelte";
+  import PaneWorkspace from "./components/pane/PaneWorkspace.svelte";
+  import { createPaneEngine } from "./lib/browser/pane-engine.svelte";
   import InternalPreview from "./components/previews/InternalPreview.svelte";
-  import QueueManager from "./components/queue/QueueManager.svelte";
+  import TransferDock from "./components/dock/TransferDock.svelte";
   import AutomationPanel from "./components/automation/AutomationPanel.svelte";
   import RecoveryPanel from "./components/transfers/RecoveryPanel.svelte";
   import TabBar from "./components/tabs/TabBar.svelte";
@@ -828,6 +829,14 @@
     await refreshTransfers();
   }
 
+  async function confirmCancelAll() {
+    if (
+      await confirmAction("Cancel every transfer in the queue?", "Cancel all transfers")
+    ) {
+      await cancelAll(true);
+    }
+  }
+
   async function clearHistory() {
     try {
       await ipc.transfersClearHistory();
@@ -1093,6 +1102,37 @@
       onchoose: () => void chooseAnotherServer(state.connectionId)
     };
   });
+
+  /**
+   * Browsing state for both panes. The engine owns the behaviour, `PaneView`
+   * owns a pane's markup, and this component stays an orchestrator (CT-2).
+   */
+  const panes = createPaneEngine(() => ({
+    connectionId: paneHidesRemote ? null : (selectedConnection?.connectionId ?? null),
+    profileId: selectedConnection?.profileId ?? null,
+    remotePath: activeTab?.currentPath ?? null,
+    localPath: activeTab?.localPath ?? ".",
+    tabId: activeTab?.id ?? null,
+    linked: linkPanes,
+    localSelectedItems: activeTab?.localSelectedItems ?? [],
+    remoteSelectedItems: activeTab?.selectedItems ?? [],
+    defaultShowHidden:
+      activeTab?.viewSettings.showHidden ?? preferences?.showHiddenFiles ?? false,
+    defaultSortKey: activeTab?.viewSettings.sortKey ?? preferences?.sortKey ?? "name",
+    defaultSortDirection:
+      activeTab?.viewSettings.sortDirection ?? preferences?.sortDirection ?? "asc",
+    defaultFilter: activeTab?.viewSettings.filter ?? "",
+    refreshSignal: refreshTick,
+    splitRatio: workspaceLayout.splitRatio,
+    onpreview: openPreview,
+    oninspect: (entry, source) => (inspector = { source, path: entry.path }),
+    ontransferstarted: refreshTransfers,
+    onviewchange: updateActiveTabView,
+    onremotepathchange: updateActiveTabPath,
+    onlocalpathchange: updateActiveTabLocalPath,
+    onselectionchange: updateActiveTabSelection,
+    onsplitcommit: commitSplit
+  }));
 
   const statusConnectionState = $derived(
     !selectedConnection
@@ -1616,16 +1656,13 @@
       onnavigate={(target) => (editor = { profile: null, prefill: target })}
     />
   {/snippet}
-  <DualPane
+  <PaneWorkspace
+    engine={panes}
     connectionId={paneHidesRemote ? null : (selectedConnection?.connectionId ?? null)}
-    offline={offlinePane}
     connectionLabel={selectedConnectionLabel()}
     protocol={selectedConnection?.protocol ?? null}
     transportWarning={selectedConnection?.transportWarning?.message ?? null}
-    profileId={selectedConnection?.profileId ?? null}
-    remotePath={activeTab?.currentPath ?? null}
-    localPath={activeTab?.localPath ?? "."}
-    tabId={activeTab?.id ?? null}
+    offline={offlinePane}
     linked={linkPanes}
     onlink={() => (linkPanes = !linkPanes)}
     ondisconnect={() => {
@@ -1633,27 +1670,7 @@
         void disconnect(selectedConnection);
       }
     }}
-    localSelectedItems={activeTab?.localSelectedItems ?? []}
-    remoteSelectedItems={activeTab?.selectedItems ?? []}
-    splitRatio={workspaceLayout.splitRatio}
-    onsplitcommit={commitSplit}
-    {remoteFallback}
-    refreshSignal={refreshTick}
-    onlocalpathchange={updateActiveTabLocalPath}
-    onselectionchange={updateActiveTabSelection}
-    defaultShowHidden={activeTab?.viewSettings.showHidden ??
-      preferences?.showHiddenFiles ??
-      false}
-    defaultSortKey={activeTab?.viewSettings.sortKey ?? preferences?.sortKey ?? "name"}
-    defaultSortDirection={activeTab?.viewSettings.sortDirection ??
-      preferences?.sortDirection ??
-      "asc"}
-    defaultFilter={activeTab?.viewSettings.filter ?? ""}
-    onviewchange={updateActiveTabView}
-    onpreview={openPreview}
-    oninspect={(entry, source) => (inspector = { source, path: entry.path })}
-    ontransferstarted={refreshTransfers}
-    onremotepathchange={updateActiveTabPath}
+    fallback={remoteFallback}
     {dockOpen}
     dockCount={activeTransfers + pendingTransfers}
     ondock={() => (dockOpen = !dockOpen)}
@@ -1661,22 +1678,25 @@
 {/snippet}
 
 {#snippet dockSlot()}
-  <QueueManager
+  <TransferDock
     {transfers}
     {queue}
-    {connectionStats}
+    stats={connectionStats}
     onpausequeue={pauseQueue}
     onresumequeue={resumeQueue}
+    onclearhistory={clearHistory}
+    oncancelall={confirmCancelAll}
     onsetconcurrency={setConcurrency}
     onsetbandwidth={setBandwidth}
     onreorder={reorderTransfers}
-    onsetpriority={setPriority}
-    onpausetransfer={pauseTransfer}
-    onresumetransfer={resumeTransfer}
-    oncanceltransfer={cancelTransfer}
-    oncancelall={() => cancelAll(true)}
-    onclearhistory={clearHistory}
+    onpriority={(transfer, priority) => setPriority(transfer.id, priority)}
+    onpause={pauseTransfer}
+    onresume={resumeTransfer}
+    oncancel={cancelTransfer}
+    onrestart={restartTransfer}
+    ondiscard={discardPartial}
     ondismiss={dismissTransfer}
+    oncollapse={() => (dockOpen = false)}
   />
 {/snippet}
 

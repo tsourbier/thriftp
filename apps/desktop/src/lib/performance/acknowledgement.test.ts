@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import QueueManager from "../../components/queue/QueueManager.svelte";
+import TransferDock from "../../components/dock/TransferDock.svelte";
 import DirectoryList from "../../components/browser/DirectoryList.svelte";
 import type { FileEntryView, QueueView, TransferView } from "../ipc/types";
 
@@ -75,23 +75,24 @@ function entry(): FileEntryView {
 describe("acknowledgement latency", () => {
   it("acknowledges queue actions without waiting for a timer", async () => {
     const onpausequeue = vi.fn();
-    render(QueueManager, {
+    render(TransferDock, {
       props: {
         transfers: [transfer()],
         queue: queue(),
+        stats: [],
         onpausequeue,
         onresumequeue: vi.fn(),
         onsetconcurrency: vi.fn(),
         onsetbandwidth: vi.fn(),
         onreorder: vi.fn(),
-        onsetpriority: vi.fn(),
-        onpausetransfer: vi.fn(),
-        onresumetransfer: vi.fn(),
-        oncanceltransfer: vi.fn(),
+        onpriority: vi.fn(),
+        onpause: vi.fn(),
+        onresume: vi.fn(),
+        oncancel: vi.fn(),
         oncancelall: vi.fn()
       }
     });
-    await fireEvent.click(screen.getByRole("button", { name: "Pause queue" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Pause all transfers" }));
     expect(onpausequeue).toHaveBeenCalledOnce();
   });
 
