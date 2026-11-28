@@ -1,6 +1,7 @@
 import type {
   BrowsingSession,
   ConnectionHistoryEntry,
+  FileEntryView,
   PathResolution,
   ServerFavoriteView,
   SshKeyCandidate,
@@ -102,6 +103,30 @@ export function pathResolution(overrides: Partial<PathResolution> = {}): PathRes
     originalPath: "/srv/www",
     path: "/srv/www",
     fallback: "none",
+    ...overrides
+  };
+}
+
+export function fileEntry(overrides: Partial<FileEntryView> = {}): FileEntryView {
+  return {
+    name: "report.txt",
+    path: "/local/report.txt",
+    entryType: "file",
+    size: 1024,
+    modifiedAt: now,
+    permissions: null,
+    ownership: null,
+    hidden: false,
+    capabilities: {
+      resume: true,
+      permissions: false,
+      ownership: false,
+      hiddenFiles: true,
+      symbolicLinks: true,
+      serverSideRename: true,
+      serverSideDelete: true,
+      maxPathLength: null
+    },
     ...overrides
   };
 }

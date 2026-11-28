@@ -73,7 +73,7 @@
 <svelte:window onkeydown={globalKeydown} />
 
 {#if hasLocation}
-  <nav class="breadcrumbs" aria-label="Current path">
+  <nav class="crumbs" aria-label="Current path">
     {#if editing}
       <input
         bind:this={input}
@@ -84,13 +84,17 @@
         autocomplete="off"
         spellcheck="false"
       />
-      <button type="button" onclick={submit}>Go</button>
-      <button type="button" onclick={() => (editing = false)}>Cancel</button>
+      <button class="crumb" type="button" onclick={submit}>Go</button>
+      <button class="crumb" type="button" onclick={() => (editing = false)}>Cancel</button
+      >
     {:else}
       {#each shown.visible as segment, index (segment.path)}
+        {#if index > 0}
+          <span class="crumb-sep" aria-hidden="true">/</span>
+        {/if}
         {#if index === 1 && shown.overflow.length > 0}
           <details class="overflow">
-            <summary aria-label="Show hidden path segments">…</summary>
+            <summary class="crumb" aria-label="Show hidden path segments">…</summary>
             <div class="overflow-menu">
               {#each shown.overflow as hidden (hidden.path)}
                 <button
@@ -105,11 +109,12 @@
               {/each}
             </div>
           </details>
+          <span class="crumb-sep" aria-hidden="true">/</span>
         {/if}
         <button
           type="button"
-          class="segment"
-          class:current={segment.isCurrent}
+          class="crumb"
+          class:is-current={segment.isCurrent}
           aria-current={segment.isCurrent ? "location" : undefined}
           aria-label={segment.fullPath}
           title={segment.fullPath}
@@ -124,61 +129,90 @@
 {/if}
 
 <style>
-  .breadcrumbs {
+  .crumbs {
     display: flex;
     align-items: center;
-    gap: 0.15rem;
+    gap: 1px;
     min-width: 0;
-    flex: 1;
+    flex: 1 1 auto;
     overflow: hidden;
-    font-size: 0.8rem;
   }
-  .segment {
+  .crumb {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 5px;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+    white-space: nowrap;
     max-width: 12rem;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-    padding: 0.15rem 0.3rem;
-    font: inherit;
-    background: transparent;
-    border: 0;
-    border-radius: var(--radius-sm, 0.3rem);
-    cursor: pointer;
   }
-  .segment:hover,
-  .segment.current {
-    background: var(--surface-muted);
+  .crumb:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+  }
+  .crumb.is-current {
+    color: var(--text-primary);
+    font-weight: var(--weight-medium);
+  }
+  .crumb-sep {
+    flex: none;
+    color: var(--text-tertiary);
+    font-size: var(--text-sm);
+    opacity: 0.7;
   }
   input {
     flex: 1;
     min-width: 8rem;
-    padding: 0.2rem 0.3rem;
+    height: 22px;
+    padding: 0 var(--space-6);
     font: inherit;
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+    background: var(--surface-base);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+  }
+  input:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -1px;
   }
   .overflow {
     position: relative;
+    flex: none;
   }
   summary {
     cursor: pointer;
-    padding: 0.15rem 0.3rem;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
   }
   .overflow-menu {
     position: absolute;
     z-index: 10;
-    top: 1.5rem;
+    top: 24px;
     left: 0;
     display: grid;
     min-width: 10rem;
-    padding: 0.25rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm, 0.3rem);
+    padding: var(--space-4);
+    background: var(--surface-overlay);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
     box-shadow: var(--shadow-menu);
   }
   .overflow-menu button {
     text-align: left;
     font: inherit;
-    font-size: 0.78rem;
-    padding: 0.2rem 0.3rem;
+    font-size: var(--text-xs);
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius-xs);
+    color: var(--text-primary);
+  }
+  .overflow-menu button:hover {
+    background: var(--surface-hover);
   }
 </style>

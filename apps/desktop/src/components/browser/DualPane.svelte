@@ -2,7 +2,10 @@
   import { untrack } from "svelte";
   import type { Snippet } from "svelte";
   import DirectoryList from "./DirectoryList.svelte";
-  import BrowserToolbar from "./BrowserToolbar.svelte";
+  import PaneColumns from "../pane/PaneColumns.svelte";
+  import PaneBanner from "../pane/PaneBanner.svelte";
+  import PanePath from "../pane/PanePath.svelte";
+  import Toolbar from "../chrome/Toolbar.svelte";
   import ConflictDialog from "../transfers/ConflictDialog.svelte";
   import TextPrompt from "../common/TextPrompt.svelte";
   import { confirmAction } from "../../lib/dialogs/confirm";
@@ -62,6 +65,7 @@
     remotePath = null,
     localPath = ".",
     linked = false,
+    onlink,
     tabId = null,
     localSelectedItems = [],
     remoteSelectedItems = [],
@@ -79,7 +83,10 @@
     ontransferstarted,
     onremotepathchange,
     onlocalpathchange,
-    onviewchange
+    onviewchange,
+    dockOpen = false,
+    dockCount = 0,
+    ondock
   }: {
     connectionId?: string | null;
     /** A session that lost its transport: last listing stays read-only. */
@@ -95,6 +102,7 @@
     remotePath?: string | null;
     localPath?: string;
     linked?: boolean;
+    onlink?: () => void;
     tabId?: string | null;
     localSelectedItems?: string[];
     remoteSelectedItems?: string[];
@@ -119,6 +127,9 @@
       showHidden: boolean;
       filter: string;
     }) => void;
+    dockOpen?: boolean;
+    dockCount?: number;
+    ondock?: () => void;
   } = $props();
 
   function pane(source: BrowserSource, path: string): PaneState {
@@ -159,6 +170,8 @@
     }))
   );
   let activePane = $state<BrowserSource>("local");
+  /** The toolbar always acts on the focused pane. */
+  const activeState = $derived(activePane === "local" ? local : remote);
   let appliedTabId: string | null = untrack(() => tabId);
   let conflict = $state<{
     direction: "upload" | "download";
@@ -709,16 +722,26 @@
     });
   });
 
+  // The shell stores these settings per tab and feeds them back as defaults, so
+  // notifying on every render would echo straight back into this effect.
+  let notifiedView: string | null = null;
+
   $effect(() => {
     if (!connectionId) {
       return;
     }
-    onviewchange?.({
+    const view = {
       sortKey: remote.sortKey,
       sortDirection: remote.sortDirection,
       showHidden: remote.showHidden,
       filter: remote.filter
-    });
+    };
+    const signature = `${tabId}\u0000${view.sortKey}\u0000${view.sortDirection}\u0000${view.showHidden}\u0000${view.filter}`;
+    if (signature === notifiedView) {
+      return;
+    }
+    notifiedView = signature;
+    onviewchange?.(view);
   });
 
   let splitContainer = $state<HTMLElement | null>(null);
@@ -784,221 +807,263 @@
   }
 </script>
 
-<div
-  class="panes"
-  role="presentation"
-  bind:this={splitContainer}
-  style={splitStyle}
-  onkeydown={handlePaneTab}
->
-  <Pane
-    label="Local files"
-    active={activePane === "local"}
-    ondragover={(event: DragEvent) => event.preventDefault()}
-    ondrop={(event: DragEvent) => void dropOn(event, local)}
-    onactivate={() => activatePane("local")}
+<div class="dual">
+  <Toolbar
+    active={activePane}
+    connected={Boolean(connectionId)}
+    localSelection={selectedEntries(local).length}
+    remoteSelection={selectedEntries(remote).length}
+    activeWritable={Boolean(connectionId) || activePane === "local"}
+    activeBusy={activeState.loading}
+    {linked}
+    filter={activeState.filter}
+    showHidden={activeState.showHidden}
+    onupload={() => void uploadSelected()}
+    ondownload={() => void downloadSelected()}
+    onnewfolder={() => (activePane === "local" ? newFolder(local) : newFolder(remote))}
+    onrename={() =>
+      activePane === "local" ? renameSelected(local) : renameSelected(remote)}
+    ondelete={() =>
+      activePane === "local" ? void deleteSelected(local) : void deleteSelected(remote)}
+    onlink={() => onlink?.()}
+    onfilter={(value) => (activeState.filter = value)}
+    onshowhidden={(value) => (activeState.showHidden = value)}
+    {dockOpen}
+    {dockCount}
+    ondock={() => ondock?.()}
+  />
+  <div
+    class="panes"
+    role="presentation"
+    bind:this={splitContainer}
+    style={splitStyle}
+    onkeydown={handlePaneTab}
   >
-    {#snippet ident()}
-      <PaneIdentity
-        tag="Local"
-        icon="folder"
-        title={local.path === "." ? "Home" : local.path}
-        count={localEntries.length}
-      >
-        <span class="pane-path">{local.path}</span>
-        {#snippet actions()}
-          <IconButton
-            icon="folder-plus"
-            label="New folder"
-            onclick={() => newFolder(local)}
-          />
-          <IconButton
-            icon="pencil"
-            label="Rename"
-            onclick={() => renameSelected(local)}
-          />
-          <IconButton icon="trash" label="Delete" onclick={() => deleteSelected(local)} />
-          <IconButton icon="info" label="Info" onclick={() => inspectSelected(local)} />
-          <IconButton
-            icon="arrow-up"
-            label="Upload selected"
-            disabled={!connectionId}
-            onclick={() => void uploadSelected()}
-          />
-        {/snippet}
-      </PaneIdentity>
-    {/snippet}
-    {#snippet path()}
-      <BrowserToolbar
-        path={local.path}
-        bind:sortKey={local.sortKey}
-        bind:showHidden={local.showHidden}
-        bind:filter={local.filter}
-        canGoUp={local.path !== "/" && local.path !== "."}
-        loading={local.loading}
-        onnavigate={(path) => navigate(local, path)}
-        onup={() => up(local)}
-        onrefresh={() => void load(local)}
-        onsort={(key) => (local.sortKey = key)}
-      />
-    {/snippet}
-    {#snippet footer()}
-      <PaneFooter
-        status={local.loading ? "Loading…" : `${localEntries.length} items`}
-        meta={local.error ? "Error" : local.state}
-      />
-    {/snippet}
-    {#if local.error || notice}
-      <p class="pane-error" role="alert">{local.error ?? notice}</p>
-    {/if}
-    <div
-      class="list"
-      role="presentation"
-      onkeydown={(event) => keydown(event, local, localEntries)}
+    <Pane
+      label="Local files"
+      active={activePane === "local"}
+      ondragover={(event: DragEvent) => event.preventDefault()}
+      ondrop={(event: DragEvent) => void dropOn(event, local)}
+      onactivate={() => activatePane("local")}
     >
-      <DirectoryList
-        entries={localEntries}
-        loading={local.loading}
-        listingState={local.state}
-        selectedPath={local.selectedPath}
-        selectedPaths={local.selectedPaths}
-        source="local"
-        sortKey={local.sortKey}
-        sortDirection={local.sortDirection}
-        onselect={(entry, modifiers) => selectEntry(local, entry, modifiers)}
-        onopen={(entry) => openEntry(local, entry)}
-        onsort={(key) => changeSort(local, key)}
-      />
-    </div>
-  </Pane>
-
-  <Splitter ratio={splitRatio} onchange={changeSplit} oncommit={commitSplit} />
-
-  <Pane
-    label="Remote files"
-    active={activePane === "remote"}
-    ondragover={(event: DragEvent) => event.preventDefault()}
-    ondrop={(event: DragEvent) => void dropOn(event, remote)}
-    onactivate={() => activatePane("remote")}
-  >
-    {#snippet ident()}
-      <PaneIdentity
-        tag="Remote"
-        icon="server"
-        title={connectionLabel || "Not connected"}
-        count={connectionId ? remoteEntries.length : 0}
-      >
-        {#if connectionId}
-          <ProtoPill {protocol} />
-          <SecurityChip {protocol} />
-          {#if linked}
-            <span class="pane-chip">Linked</span>
-          {/if}
-        {/if}
-        {#snippet actions()}
-          {#if connectionId && ondisconnect}
-            <IconButton icon="plug" label="Disconnect" onclick={ondisconnect} />
-          {/if}
-          <IconButton
-            icon="folder-plus"
-            label="New folder"
-            disabled={!connectionId}
-            onclick={() => newFolder(remote)}
-          />
-          <IconButton
-            icon="pencil"
-            label="Rename"
-            disabled={!connectionId}
-            onclick={() => renameSelected(remote)}
-          />
-          <IconButton
-            icon="trash"
-            label="Delete"
-            disabled={!connectionId}
-            onclick={() => deleteSelected(remote)}
-          />
-          <IconButton icon="info" label="Info" onclick={() => inspectSelected(remote)} />
-          <IconButton
-            icon="arrow-down"
-            label="Download selected"
-            disabled={!connectionId}
-            onclick={() => void downloadSelected()}
-          />
-        {/snippet}
-      </PaneIdentity>
-    {/snippet}
-    {#snippet path()}
-      {#if connectionId}
-        <BrowserToolbar
-          path={remote.path}
-          bind:sortKey={remote.sortKey}
-          bind:showHidden={remote.showHidden}
-          bind:filter={remote.filter}
-          canGoUp={remote.path !== "/" && remote.path !== "."}
-          loading={remote.loading}
-          onnavigate={(path) => navigate(remote, path)}
-          onup={() => up(remote)}
-          onrefresh={() => void load(remote)}
-          onsort={(key) => (remote.sortKey = key)}
+      {#snippet ident()}
+        <PaneIdentity
+          tag="Local"
+          icon="folder"
+          title={local.path === "." ? "Home" : local.path}
+          count={localEntries.length}
+        >
+          <span class="pane-path">{local.path}</span>
+          {#snippet actions()}
+            <IconButton
+              icon="folder-plus"
+              label="New folder"
+              onclick={() => newFolder(local)}
+            />
+            <IconButton
+              icon="pencil"
+              label="Rename"
+              onclick={() => renameSelected(local)}
+            />
+            <IconButton
+              icon="trash"
+              label="Delete"
+              onclick={() => deleteSelected(local)}
+            />
+            <IconButton icon="eye" label="Info" onclick={() => inspectSelected(local)} />
+            <IconButton
+              icon="arrow-up"
+              label="Upload selected"
+              disabled={!connectionId}
+              onclick={() => void uploadSelected()}
+            />
+          {/snippet}
+        </PaneIdentity>
+      {/snippet}
+      {#snippet path()}
+        <PanePath
+          path={local.path}
+          canGoUp={local.path !== "/" && local.path !== "."}
+          loading={local.loading}
+          onnavigate={(path) => navigate(local, path)}
+          onup={() => up(local)}
+          onrefresh={() => void load(local)}
         />
-      {/if}
-    {/snippet}
-    {#snippet footer()}
-      <PaneFooter
-        status={connectionId
-          ? remote.loading
-            ? "Loading…"
-            : `${remoteEntries.length} items`
-          : "No session"}
-        meta={connectionId ? remote.state : null}
-      />
-    {/snippet}
-    {#if transportWarning}
-      <p class="pane-warning" role="status">{transportWarning}</p>
-    {/if}
-    {#if connectionId}
-      {#if offline}
-        <div class="pane-offline" role="alert">
-          <p class="pane-offline__reason">{offline.reason}</p>
-          <div class="pane-offline__actions">
-            <button type="button" onclick={() => offline.onreconnect?.()}>
-              Reconnect
-            </button>
-            <button type="button" onclick={() => offline.onchoose?.()}>
-              Choose another
-            </button>
-          </div>
-        </div>
-      {/if}
-      {#if remote.error}
-        <p class="pane-error" role="alert">{remote.error}</p>
+      {/snippet}
+      {#snippet footer()}
+        <PaneFooter
+          status={local.loading ? "Loading…" : `${localEntries.length} items`}
+          meta={local.error ? "Error" : local.state}
+        />
+      {/snippet}
+      {#if local.error || notice}
+        <PaneBanner tone="danger" icon="alert" label="Error" role="alert">
+          {local.error ?? notice}
+        </PaneBanner>
       {/if}
       <div
         class="list"
         role="presentation"
-        inert={Boolean(offline)}
-        onkeydown={(event) => keydown(event, remote, remoteEntries)}
+        onkeydown={(event) => keydown(event, local, localEntries)}
       >
+        <PaneColumns
+          source="local"
+          sortKey={local.sortKey}
+          sortDirection={local.sortDirection}
+          onsort={(key) => changeSort(local, key)}
+        />
         <DirectoryList
-          entries={remoteEntries}
-          loading={remote.loading}
-          listingState={remote.state}
-          selectedPath={remote.selectedPath}
-          selectedPaths={remote.selectedPaths}
-          source="remote"
-          sortKey={remote.sortKey}
-          sortDirection={remote.sortDirection}
-          onselect={(entry, modifiers) => selectEntry(remote, entry, modifiers)}
-          onopen={(entry) => openEntry(remote, entry)}
-          onsort={(key) => changeSort(remote, key)}
+          entries={localEntries}
+          loading={local.loading}
+          listingState={local.state}
+          selectedPath={local.selectedPath}
+          selectedPaths={local.selectedPaths}
+          source="local"
+          onselect={(entry, modifiers) => selectEntry(local, entry, modifiers)}
+          onopen={(entry) => openEntry(local, entry)}
         />
       </div>
-    {:else if remoteFallback}
-      {@render remoteFallback()}
-    {:else}
-      <p class="empty">Connect to a server to browse remote files.</p>
-    {/if}
-  </Pane>
+    </Pane>
+
+    <Splitter ratio={splitRatio} onchange={changeSplit} oncommit={commitSplit} />
+
+    <Pane
+      label="Remote files"
+      active={activePane === "remote"}
+      ondragover={(event: DragEvent) => event.preventDefault()}
+      ondrop={(event: DragEvent) => void dropOn(event, remote)}
+      onactivate={() => activatePane("remote")}
+    >
+      {#snippet ident()}
+        <PaneIdentity
+          tag="Remote"
+          icon="server"
+          title={connectionLabel || "Not connected"}
+          count={connectionId ? remoteEntries.length : 0}
+        >
+          {#if connectionId}
+            <ProtoPill {protocol} />
+            <SecurityChip {protocol} />
+            {#if linked}
+              <span class="pane-chip">Linked</span>
+            {/if}
+          {/if}
+          {#snippet actions()}
+            {#if connectionId && ondisconnect}
+              <IconButton icon="x" label="Disconnect" onclick={ondisconnect} />
+            {/if}
+            <IconButton
+              icon="folder-plus"
+              label="New folder"
+              disabled={!connectionId}
+              onclick={() => newFolder(remote)}
+            />
+            <IconButton
+              icon="pencil"
+              label="Rename"
+              disabled={!connectionId}
+              onclick={() => renameSelected(remote)}
+            />
+            <IconButton
+              icon="trash"
+              label="Delete"
+              disabled={!connectionId}
+              onclick={() => deleteSelected(remote)}
+            />
+            <IconButton icon="eye" label="Info" onclick={() => inspectSelected(remote)} />
+            <IconButton
+              icon="arrow-down"
+              label="Download selected"
+              disabled={!connectionId}
+              onclick={() => void downloadSelected()}
+            />
+          {/snippet}
+        </PaneIdentity>
+      {/snippet}
+      {#snippet path()}
+        {#if connectionId}
+          <PanePath
+            path={remote.path}
+            canGoUp={remote.path !== "/" && remote.path !== "."}
+            loading={remote.loading}
+            onnavigate={(path) => navigate(remote, path)}
+            onup={() => up(remote)}
+            onrefresh={() => void load(remote)}
+          />
+        {/if}
+      {/snippet}
+      {#snippet footer()}
+        <PaneFooter
+          status={connectionId
+            ? remote.loading
+              ? "Loading…"
+              : `${remoteEntries.length} items`
+            : "No session"}
+          meta={connectionId ? remote.state : null}
+        />
+      {/snippet}
+      {#if transportWarning}
+        <PaneBanner tone="warning" icon="shield" label="Unencrypted connection">
+          {transportWarning}
+        </PaneBanner>
+      {/if}
+      {#if connectionId}
+        {#if offline}
+          <PaneBanner tone="danger" icon="alert" label="Connection lost" role="alert">
+            {offline.reason}
+            {#snippet actions()}
+              <button
+                class="banner-action"
+                type="button"
+                onclick={() => offline?.onreconnect?.()}
+              >
+                Reconnect
+              </button>
+              <button
+                class="banner-action"
+                type="button"
+                onclick={() => offline?.onchoose?.()}
+              >
+                Choose another
+              </button>
+            {/snippet}
+          </PaneBanner>
+        {/if}
+        {#if remote.error}
+          <PaneBanner tone="danger" icon="alert" label="Error" role="alert">
+            {remote.error}
+          </PaneBanner>
+        {/if}
+        <div
+          class="list"
+          role="presentation"
+          inert={Boolean(offline)}
+          onkeydown={(event) => keydown(event, remote, remoteEntries)}
+        >
+          <PaneColumns
+            source="remote"
+            sortKey={remote.sortKey}
+            sortDirection={remote.sortDirection}
+            onsort={(key) => changeSort(remote, key)}
+          />
+          <DirectoryList
+            entries={remoteEntries}
+            loading={remote.loading}
+            listingState={remote.state}
+            selectedPath={remote.selectedPath}
+            selectedPaths={remote.selectedPaths}
+            source="remote"
+            onselect={(entry, modifiers) => selectEntry(remote, entry, modifiers)}
+            onopen={(entry) => openEntry(remote, entry)}
+          />
+        </div>
+      {:else if remoteFallback}
+        {@render remoteFallback()}
+      {:else}
+        <p class="empty">Connect to a server to browse remote files.</p>
+      {/if}
+    </Pane>
+  </div>
 </div>
 
 {#if conflict}
@@ -1050,6 +1115,13 @@
     box-shadow: 0 10px 30px rgb(0 0 0 / 0.2);
     padding: 1rem;
   }
+  .dual {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
   .panes {
     display: grid;
     grid-template-rows: minmax(0, 1fr);
@@ -1073,39 +1145,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .pane-warning {
-    margin: 0;
-    padding: var(--space-6) var(--space-10);
-    background: var(--warning-bg);
-    color: var(--warning-text);
-    border-bottom: 1px solid var(--warning-border);
-    font-size: var(--text-xs);
-  }
-  .pane-offline {
-    display: flex;
-    align-items: center;
-    gap: var(--space-8);
-    padding: var(--space-6) var(--space-10);
-    background: var(--danger-bg);
-    color: var(--danger-text);
-    border-bottom: 1px solid var(--border-default);
-    font-size: var(--text-xs);
-  }
-  .pane-offline__reason {
-    margin: 0;
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pane-offline__actions {
-    display: flex;
-    flex: none;
-    gap: var(--space-6);
-  }
-  .pane-offline__actions button {
+  .banner-action {
     font: inherit;
+    font-size: var(--text-xs);
     color: inherit;
     background: var(--surface-raised);
     border: 1px solid var(--border-default);
@@ -1119,10 +1161,6 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-  }
-  .pane-error {
-    color: var(--danger-text);
-    font-size: 0.8rem;
   }
   .empty {
     color: var(--text-muted);

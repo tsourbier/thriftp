@@ -157,10 +157,13 @@ describe("DualPane split shell", () => {
 
     const sizeHeaders = screen.getAllByRole("columnheader", { name: /Size/ });
     expect(sizeHeaders[1].getAttribute("aria-sort")).toBe("descending");
-    const filters = screen.getAllByLabelText("Filter entries") as HTMLInputElement[];
-    expect(filters[1].value).toBe("log");
-    const hidden = screen.getAllByRole("checkbox") as HTMLInputElement[];
-    expect(hidden[1].checked).toBe(true);
+    // The toolbar is global and follows the focused pane, so focusing the remote
+    // pane is what makes the active tab's persisted settings visible.
+    await fireEvent.pointerDown(screen.getByRole("region", { name: "Remote files" }));
+    const filter = screen.getByLabelText("Filter entries") as HTMLInputElement;
+    expect(filter.value).toBe("log");
+    const hidden = screen.getByRole("button", { name: "Show hidden files" });
+    expect(hidden.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("mirrors a tab change exactly once while linked", async () => {
