@@ -54,6 +54,7 @@
 
   let {
     connectionId = null,
+    offline = null,
     connectionLabel = "",
     protocol = null,
     transportWarning = null,
@@ -81,6 +82,12 @@
     onviewchange
   }: {
     connectionId?: string | null;
+    /** A session that lost its transport: last listing stays read-only. */
+    offline?: {
+      reason: string;
+      onreconnect?: () => void;
+      onchoose?: () => void;
+    } | null;
     connectionLabel?: string;
     protocol?: Protocol | null;
     transportWarning?: string | null;
@@ -950,12 +957,26 @@
       <p class="pane-warning" role="status">{transportWarning}</p>
     {/if}
     {#if connectionId}
+      {#if offline}
+        <div class="pane-offline" role="alert">
+          <p class="pane-offline__reason">{offline.reason}</p>
+          <div class="pane-offline__actions">
+            <button type="button" onclick={() => offline.onreconnect?.()}>
+              Reconnect
+            </button>
+            <button type="button" onclick={() => offline.onchoose?.()}>
+              Choose another
+            </button>
+          </div>
+        </div>
+      {/if}
       {#if remote.error}
         <p class="pane-error" role="alert">{remote.error}</p>
       {/if}
       <div
         class="list"
         role="presentation"
+        inert={Boolean(offline)}
         onkeydown={(event) => keydown(event, remote, remoteEntries)}
       >
         <DirectoryList
@@ -1059,6 +1080,38 @@
     color: var(--warning-text);
     border-bottom: 1px solid var(--warning-border);
     font-size: var(--text-xs);
+  }
+  .pane-offline {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    padding: var(--space-6) var(--space-10);
+    background: var(--danger-bg);
+    color: var(--danger-text);
+    border-bottom: 1px solid var(--border-default);
+    font-size: var(--text-xs);
+  }
+  .pane-offline__reason {
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pane-offline__actions {
+    display: flex;
+    flex: none;
+    gap: var(--space-6);
+  }
+  .pane-offline__actions button {
+    font: inherit;
+    color: inherit;
+    background: var(--surface-raised);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 0 var(--space-6);
+    cursor: pointer;
   }
   .list {
     flex: 1;

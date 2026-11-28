@@ -5,6 +5,7 @@
     connectionState = "disconnected",
     connectionLabel,
     securityLabel,
+    securityPlaintext = false,
     message,
     summary,
     throughput
@@ -12,6 +13,8 @@
     connectionState?: "disconnected" | "connecting" | "connected" | "error";
     connectionLabel?: string;
     securityLabel?: string;
+    /** Plain FTP must be flagged without relying on colour alone. */
+    securityPlaintext?: boolean;
     message?: string;
     summary?: string;
     throughput?: string;
@@ -44,8 +47,11 @@
   </span>
   {#if securityLabel}
     <span class="statusbar__sep" aria-hidden="true"></span>
-    <span class="statusbar__item statusbar__item--security">
-      <Icon name="shield" size={12} />
+    <span
+      class="statusbar__item statusbar__item--security"
+      class:statusbar__item--warn={securityPlaintext}
+    >
+      <Icon name={securityPlaintext ? "alert" : "shield"} size={12} />
       <span>{securityLabel}</span>
     </span>
   {/if}
@@ -93,8 +99,15 @@
   .statusbar__item--muted {
     color: var(--text-tertiary);
   }
+  .statusbar__item--warn {
+    color: var(--warning-text);
+    font-weight: var(--weight-medium);
+  }
   .statusbar__item :global(.ico) {
     color: var(--success-mark);
+  }
+  .statusbar__item--warn :global(.ico) {
+    color: var(--warning-mark);
   }
   .statusbar__sep {
     flex: none;
