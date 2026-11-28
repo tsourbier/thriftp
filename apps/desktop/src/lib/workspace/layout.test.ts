@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  applySplitKey,
-  clampSplit,
-  effectiveSidebarVisible,
-  normalizeHubTab,
-  normalizeLayout
-} from "./layout";
+import { applySplitKey, clampSplit, normalizeHubTab, normalizeLayout } from "./layout";
 import type { WorkspaceLayout } from "../ipc/types";
 
 describe("workspace layout helpers", () => {
@@ -23,12 +17,6 @@ describe("workspace layout helpers", () => {
     expect(applySplitKey(0.5, "Enter")).toBe(0.5);
   });
 
-  it("collapses the sidebar before panes drop below the minimum", () => {
-    expect(effectiveSidebarVisible({ sidebarVisible: true }, 900)).toBe(true);
-    expect(effectiveSidebarVisible({ sidebarVisible: true }, 700)).toBe(false);
-    expect(effectiveSidebarVisible({ sidebarVisible: false }, 1400)).toBe(false);
-  });
-
   it("normalizes unknown hub tabs and missing sections", () => {
     const layout: WorkspaceLayout = {
       splitRatio: 0.95,
@@ -40,5 +28,25 @@ describe("workspace layout helpers", () => {
     const normalized = normalizeLayout(layout);
     expect(normalized.splitRatio).toBe(0.8);
     expect(normalized.sidebarSections.servers).toBe(false);
+  });
+
+  it("loads a legacy layout that still carries sidebar state", () => {
+    const legacy = {
+      splitRatio: 0.6,
+      sidebarVisible: true,
+      sidebarSections: { servers: false, directoryFavorites: false, automation: true },
+      hubTab: "history"
+    } as WorkspaceLayout;
+
+    const normalized = normalizeLayout(legacy);
+
+    expect(normalized.splitRatio).toBe(0.6);
+    expect(normalized.hubTab).toBe("history");
+    expect(normalized.sidebarSections).toEqual({
+      servers: false,
+      directoryFavorites: false,
+      automation: true
+    });
+    expect(normalized.sidebarVisible).toBe(false);
   });
 });

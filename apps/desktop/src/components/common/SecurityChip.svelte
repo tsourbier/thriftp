@@ -2,15 +2,16 @@
   import Icon from "./Icon.svelte";
   import type { Protocol } from "../../lib/ipc/types";
 
-  let { protocol }: { protocol: Protocol } = $props();
+  let { protocol }: { protocol: Protocol | null | undefined } = $props();
 
   /** Plain FTP is never presented as a neutral state. */
   const insecure = $derived(protocol === "ftp");
+  const label = $derived(!protocol ? "—" : insecure ? "Not encrypted" : "Verified");
 </script>
 
 <span class="sec-chip" class:sec-chip--warn={insecure}>
   <Icon name={insecure ? "alert" : "shield"} size={12} />
-  {insecure ? "Not encrypted" : "Verified"}
+  {label}
 </span>
 
 <style>

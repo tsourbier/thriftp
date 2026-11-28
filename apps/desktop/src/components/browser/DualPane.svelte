@@ -15,12 +15,20 @@
   import { applySelection, pruneSelection } from "../../lib/browser/selection";
   import { handleBrowserKey } from "../../lib/keyboard/browser";
   import { visibleEntries } from "../../lib/browser/view";
-  import { applySplitKey, clampSplit } from "../../lib/workspace/layout";
+  import Pane from "../pane/Pane.svelte";
+  import PaneIdentity from "../pane/PaneIdentity.svelte";
+  import PaneFooter from "../pane/PaneFooter.svelte";
+  import Splitter from "../pane/Splitter.svelte";
+  import ProtoPill from "../common/ProtoPill.svelte";
+  import SecurityChip from "../common/SecurityChip.svelte";
+  import IconButton from "../common/IconButton.svelte";
+  import { activePanel } from "../../lib/ipc/stores";
   import type {
     BrowserSource,
     ConflictPolicy,
     DirectoryBatchPayload,
     FileEntryView,
+    Protocol,
     SortDirection,
     SortKey
   } from "../../lib/ipc/types";
@@ -47,6 +55,8 @@
   let {
     connectionId = null,
     connectionLabel = "",
+    protocol = null,
+    transportWarning = null,
     profileId = null,
     remotePath = null,
     localPath = ".",
@@ -72,6 +82,8 @@
   }: {
     connectionId?: string | null;
     connectionLabel?: string;
+    protocol?: Protocol | null;
+    transportWarning?: string | null;
     profileId?: string | null;
     remotePath?: string | null;
     localPath?: string;
@@ -703,7 +715,6 @@
   });
 
   let splitContainer = $state<HTMLElement | null>(null);
-  let dragging = $state(false);
 
   $effect(() => {
     const signal = refreshSignal;
@@ -720,92 +731,116 @@
   });
 
   const splitStyle = $derived(
-    `grid-template-columns: minmax(320px, ${splitRatio}fr) 6px minmax(320px, ${1 - splitRatio}fr)`
+    `grid-template-columns: minmax(0, ${splitRatio}fr) 1px minmax(0, ${1 - splitRatio}fr)`
   );
 
-  function updateSplit(next: number, commit = false) {
-    splitRatio = clampSplit(next);
-    if (commit) {
-      onsplitcommit?.(splitRatio);
-    }
+  $effect(() => {
+    activePanel.set(activePane);
+  });
+
+  function changeSplit(next: number) {
+    splitRatio = next;
   }
 
-  function startDrag(event: PointerEvent) {
-    dragging = true;
-    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  function commitSplit(next: number) {
+    splitRatio = next;
+    onsplitcommit?.(next);
   }
 
-  function drag(event: PointerEvent) {
-    if (!dragging || !splitContainer) {
+  function activatePane(pane: BrowserSource) {
+    activePane = pane;
+  }
+
+  // Tab stays inside the two listings so focus never escapes the panes (FR-005).
+  function handlePaneTab(event: KeyboardEvent) {
+    if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
-    const rect = splitContainer.getBoundingClientRect();
-    updateSplit((event.clientX - rect.left) / rect.width);
-  }
-
-  function endDrag() {
-    if (!dragging) {
+    const lists = Array.from(
+      splitContainer?.querySelectorAll<HTMLElement>('.pane .viewport[role="listbox"]') ??
+        []
+    );
+    const current = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+      '.viewport[role="listbox"]'
+    );
+    const index = current ? lists.indexOf(current) : -1;
+    if (index < 0) {
       return;
     }
-    dragging = false;
-    onsplitcommit?.(splitRatio);
-  }
-
-  function splitKeydown(event: KeyboardEvent) {
-    const next = applySplitKey(splitRatio, event.key);
-    if (next !== splitRatio) {
-      event.preventDefault();
-      updateSplit(next, true);
+    const next = lists[event.shiftKey ? index - 1 : index + 1];
+    if (!next || next === current) {
+      return;
     }
+    event.preventDefault();
+    next.focus();
+    activePane = next === lists[1] ? "remote" : "local";
   }
 </script>
 
-<section
-  class="dual-pane"
-  class:remote-active={activePane === "remote"}
-  aria-label="Dual-pane file browser"
+<div
+  class="panes"
+  role="presentation"
   bind:this={splitContainer}
   style={splitStyle}
-  onpointermove={drag}
-  onpointerup={endDrag}
-  onpointercancel={endDrag}
+  onkeydown={handlePaneTab}
 >
-  <section
-    class="pane"
-    class:active={activePane === "local"}
-    aria-label="Local files"
-    onfocusin={() => (activePane = "local")}
-    ondragover={(event) => event.preventDefault()}
-    ondrop={(event) => void dropOn(event, local)}
+  <Pane
+    label="Local files"
+    active={activePane === "local"}
+    ondragover={(event: DragEvent) => event.preventDefault()}
+    ondrop={(event: DragEvent) => void dropOn(event, local)}
+    onactivate={() => activatePane("local")}
   >
-    <div class="pane-heading">
-      <h2>Local</h2>
-      <div class="actions">
-        <button type="button" onclick={() => newFolder(local)}>New folder</button>
-        <button type="button" onclick={() => renameSelected(local)}>Rename</button>
-        <button type="button" onclick={() => deleteSelected(local)}>Delete</button>
-        <button type="button" onclick={() => inspectSelected(local)}>Info</button>
-        <button
-          type="button"
-          disabled={!connectionId}
-          onclick={() => void uploadSelected()}
-        >
-          Upload
-        </button>
-      </div>
-    </div>
-    <BrowserToolbar
-      path={local.path}
-      bind:sortKey={local.sortKey}
-      bind:showHidden={local.showHidden}
-      bind:filter={local.filter}
-      canGoUp={local.path !== "/" && local.path !== "."}
-      loading={local.loading}
-      onnavigate={(path) => navigate(local, path)}
-      onup={() => up(local)}
-      onrefresh={() => void load(local)}
-      onsort={(key) => (local.sortKey = key)}
-    />
+    {#snippet ident()}
+      <PaneIdentity
+        tag="Local"
+        icon="folder"
+        title={local.path === "." ? "Home" : local.path}
+        count={localEntries.length}
+      >
+        <span class="pane-path">{local.path}</span>
+        {#snippet actions()}
+          <IconButton
+            icon="folder-plus"
+            label="New folder"
+            onclick={() => newFolder(local)}
+          />
+          <IconButton
+            icon="pencil"
+            label="Rename"
+            onclick={() => renameSelected(local)}
+          />
+          <IconButton icon="trash" label="Delete" onclick={() => deleteSelected(local)} />
+          <IconButton icon="info" label="Info" onclick={() => inspectSelected(local)} />
+          <IconButton
+            icon="arrow-up"
+            label="Upload selected"
+            disabled={!connectionId}
+            onclick={() => void uploadSelected()}
+          />
+        {/snippet}
+      </PaneIdentity>
+    {/snippet}
+    {#snippet path()}
+      <BrowserToolbar
+        path={local.path}
+        bind:sortKey={local.sortKey}
+        bind:showHidden={local.showHidden}
+        bind:filter={local.filter}
+        canGoUp={local.path !== "/" && local.path !== "."}
+        loading={local.loading}
+        onnavigate={(path) => navigate(local, path)}
+        onup={() => up(local)}
+        onrefresh={() => void load(local)}
+        onsort={(key) => (local.sortKey = key)}
+      />
+    {/snippet}
+    {#snippet footer()}
+      <PaneFooter
+        status={local.loading ? "Loading…" : `${localEntries.length} items`}
+        meta={local.error ? "Error" : local.state}
+      />
+    {/snippet}
     {#if local.error || notice}
       <p class="pane-error" role="alert">{local.error ?? notice}</p>
     {/if}
@@ -828,81 +863,93 @@
         onsort={(key) => changeSort(local, key)}
       />
     </div>
-  </section>
+  </Pane>
 
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions -->
-  <div
-    class="splitter"
-    role="separator"
-    aria-orientation="vertical"
-    aria-label="Resize file panes"
-    aria-valuemin="20"
-    aria-valuemax="80"
-    aria-valuenow={Math.round(splitRatio * 100)}
-    tabindex="0"
-    onpointerdown={startDrag}
-    onkeydown={splitKeydown}
-    title="Drag to resize; use arrow keys, Home, End, or Enter to reset"
-  ></div>
+  <Splitter ratio={splitRatio} onchange={changeSplit} oncommit={commitSplit} />
 
-  <section
-    class="pane"
-    class:active={activePane === "remote"}
-    aria-label="Remote files"
-    onfocusin={() => (activePane = "remote")}
-    ondragover={(event) => event.preventDefault()}
-    ondrop={(event) => void dropOn(event, remote)}
+  <Pane
+    label="Remote files"
+    active={activePane === "remote"}
+    ondragover={(event: DragEvent) => event.preventDefault()}
+    ondrop={(event: DragEvent) => void dropOn(event, remote)}
+    onactivate={() => activatePane("remote")}
   >
-    <div class="pane-heading">
-      <div class="pane-title">
-        <h2>Remote {connectionLabel ? `· ${connectionLabel}` : ""}</h2>
-        {#if connectionId && ondisconnect}
-          <button type="button" class="disconnect" onclick={ondisconnect}>
-            Disconnect
-          </button>
+    {#snippet ident()}
+      <PaneIdentity
+        tag="Remote"
+        icon="server"
+        title={connectionLabel || "Not connected"}
+        count={connectionId ? remoteEntries.length : 0}
+      >
+        {#if connectionId}
+          <ProtoPill {protocol} />
+          <SecurityChip {protocol} />
+          {#if linked}
+            <span class="pane-chip">Linked</span>
+          {/if}
         {/if}
-      </div>
-      <div class="actions">
-        <button type="button" disabled={!connectionId} onclick={() => newFolder(remote)}>
-          New folder
-        </button>
-        <button
-          type="button"
-          disabled={!connectionId}
-          onclick={() => renameSelected(remote)}
-        >
-          Rename
-        </button>
-        <button
-          type="button"
-          disabled={!connectionId}
-          onclick={() => deleteSelected(remote)}
-        >
-          Delete
-        </button>
-        <button type="button" onclick={() => inspectSelected(remote)}>Info</button>
-        <button
-          type="button"
-          disabled={!connectionId}
-          onclick={() => void downloadSelected()}
-        >
-          Download
-        </button>
-      </div>
-    </div>
-    {#if connectionId}
-      <BrowserToolbar
-        path={remote.path}
-        bind:sortKey={remote.sortKey}
-        bind:showHidden={remote.showHidden}
-        bind:filter={remote.filter}
-        canGoUp={remote.path !== "/" && remote.path !== "."}
-        loading={remote.loading}
-        onnavigate={(path) => navigate(remote, path)}
-        onup={() => up(remote)}
-        onrefresh={() => void load(remote)}
-        onsort={(key) => (remote.sortKey = key)}
+        {#snippet actions()}
+          {#if connectionId && ondisconnect}
+            <IconButton icon="plug" label="Disconnect" onclick={ondisconnect} />
+          {/if}
+          <IconButton
+            icon="folder-plus"
+            label="New folder"
+            disabled={!connectionId}
+            onclick={() => newFolder(remote)}
+          />
+          <IconButton
+            icon="pencil"
+            label="Rename"
+            disabled={!connectionId}
+            onclick={() => renameSelected(remote)}
+          />
+          <IconButton
+            icon="trash"
+            label="Delete"
+            disabled={!connectionId}
+            onclick={() => deleteSelected(remote)}
+          />
+          <IconButton icon="info" label="Info" onclick={() => inspectSelected(remote)} />
+          <IconButton
+            icon="arrow-down"
+            label="Download selected"
+            disabled={!connectionId}
+            onclick={() => void downloadSelected()}
+          />
+        {/snippet}
+      </PaneIdentity>
+    {/snippet}
+    {#snippet path()}
+      {#if connectionId}
+        <BrowserToolbar
+          path={remote.path}
+          bind:sortKey={remote.sortKey}
+          bind:showHidden={remote.showHidden}
+          bind:filter={remote.filter}
+          canGoUp={remote.path !== "/" && remote.path !== "."}
+          loading={remote.loading}
+          onnavigate={(path) => navigate(remote, path)}
+          onup={() => up(remote)}
+          onrefresh={() => void load(remote)}
+          onsort={(key) => (remote.sortKey = key)}
+        />
+      {/if}
+    {/snippet}
+    {#snippet footer()}
+      <PaneFooter
+        status={connectionId
+          ? remote.loading
+            ? "Loading…"
+            : `${remoteEntries.length} items`
+          : "No session"}
+        meta={connectionId ? remote.state : null}
       />
+    {/snippet}
+    {#if transportWarning}
+      <p class="pane-warning" role="status">{transportWarning}</p>
+    {/if}
+    {#if connectionId}
       {#if remote.error}
         <p class="pane-error" role="alert">{remote.error}</p>
       {/if}
@@ -930,8 +977,8 @@
     {:else}
       <p class="empty">Connect to a server to browse remote files.</p>
     {/if}
-  </section>
-</section>
+  </Pane>
+</div>
 
 {#if conflict}
   <div class="conflict-modal" role="presentation">
@@ -982,63 +1029,36 @@
     box-shadow: 0 10px 30px rgb(0 0 0 / 0.2);
     padding: 1rem;
   }
-  .dual-pane {
+  .panes {
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     gap: 0;
     flex: 1;
-    background: var(--border);
+    background: var(--border-default);
     min-height: 0;
-  }
-  .splitter {
-    cursor: col-resize;
-    background: var(--border);
-    touch-action: none;
-  }
-  .splitter:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
-  }
-  .pane {
-    background: var(--surface);
-    padding: 0.75rem;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
+  }
+  .pane-chip {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-full);
+    padding: 0 var(--space-6);
+  }
+  .pane-path {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .pane.active {
-    box-shadow: inset 0 0 0 2px Highlight;
-  }
-  .pane-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-  .pane-title {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-  .pane-heading h2 {
-    font-size: 0.9rem;
-    margin: 0 0 0.5rem;
-  }
-  .pane-title .disconnect {
-    margin-bottom: 0.5rem;
-    font: inherit;
-    font-size: 0.75rem;
-  }
-  .actions {
-    display: flex;
-    gap: 0.25rem;
-  }
-  .actions button {
-    font: inherit;
-    font-size: 0.75rem;
+  .pane-warning {
+    margin: 0;
+    padding: var(--space-6) var(--space-10);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    border-bottom: 1px solid var(--warning-border);
+    font-size: var(--text-xs);
   }
   .list {
     flex: 1;
@@ -1052,7 +1072,7 @@
     font-size: 0.8rem;
   }
   .empty {
-    color: GrayText;
-    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
   }
 </style>
