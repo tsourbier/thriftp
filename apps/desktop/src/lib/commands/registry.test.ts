@@ -136,6 +136,97 @@ describe("command palette registry", () => {
     );
   });
 
+  it("offers the sessions that are still open but unbound to a tab", () => {
+    const entries = buildEntries({
+      servers: [],
+      directoryFavorites: [],
+      tabs: [],
+      recent: [],
+      connectedProfileIds: ["p1"],
+      canRefresh: true,
+      reopenableSessions: [
+        {
+          connectionId: "c1",
+          label: "Production",
+          protocol: "sftp",
+          host: "prod.example"
+        }
+      ]
+    });
+    const entry = entries.find((candidate) => candidate.action.type === "resume-session");
+    expect(entry?.label).toBe("Production");
+    expect(entry?.category).toBe("servers");
+    expect(entry?.subtitle).toContain("Open session");
+    expect(entry?.action).toEqual({ type: "resume-session", connectionId: "c1" });
+  });
+
+  it("lists recently closed tabs for reopening", () => {
+    const entries = buildEntries({
+      servers: [],
+      directoryFavorites: [],
+      tabs: [],
+      recent: [],
+      connectedProfileIds: [],
+      canRefresh: false,
+      closedTabs: [tab({ id: "t9", currentPath: "/srv/old" })]
+    });
+    const entry = entries.find((candidate) => candidate.action.type === "reopen-tab");
+    expect(entry?.label).toBe("/srv/old");
+    expect(entry?.category).toBe("tabs");
+    expect(searchEntries(entries, "reopen")[0].id).toBe("closed:t9");
+  });
+
+  it("exposes the dock toggle and both pane focus commands", () => {
+    const entries = buildEntries({
+      servers: [],
+      directoryFavorites: [],
+      tabs: [],
+      recent: [],
+      connectedProfileIds: [],
+      canRefresh: false
+    });
+    const dock = entries.find((candidate) => candidate.action.type === "toggle-dock");
+    expect(dock?.enabled).toBe(true);
+    const local = entries.find(
+      (candidate) =>
+        candidate.action.type === "focus-pane" && candidate.action.pane === "local"
+    );
+    expect(local?.enabled).toBe(true);
+    const remote = entries.find(
+      (candidate) =>
+        candidate.action.type === "focus-pane" && candidate.action.pane === "remote"
+    );
+    expect(remote?.enabled).toBe(false);
+    expect(remote?.disabledReason).toContain("Connect");
+  });
+
+  it("never offers a destructive or disconnecting command", () => {
+    const entries = buildEntries({
+      servers: [server()],
+      directoryFavorites: [directory()],
+      tabs: [tab()],
+      recent: [],
+      connectedProfileIds: ["p1"],
+      canRefresh: true,
+      closedTabs: [tab({ id: "t9" })],
+      reopenableSessions: [
+        {
+          connectionId: "c1",
+          label: "Production",
+          protocol: "sftp",
+          host: "prod.example"
+        }
+      ]
+    });
+    const words = entries
+      .flatMap((entry) => [entry.label, entry.subtitle ?? "", ...entry.keywords])
+      .join(" ")
+      .toLowerCase();
+    for (const forbidden of ["delete", "remove", "cancel", "disconnect", "clear"]) {
+      expect(words).not.toContain(forbidden);
+    }
+  });
+
   it("searches 200 servers plus favorites within 100 ms", () => {
     const servers = Array.from({ length: 200 }, (_, index) =>
       server({

@@ -19,6 +19,8 @@
     offline = null,
     profileId = null,
     remotePath = ".",
+    remoteHistory,
+    remoteHistoryIndex,
     localPath = ".",
     tabId = null,
     linked = false,
@@ -57,6 +59,8 @@
     } | null;
     profileId?: string | null;
     remotePath?: string | null;
+    remoteHistory?: string[];
+    remoteHistoryIndex?: number;
     localPath?: string;
     tabId?: string | null;
     linked?: boolean;
@@ -94,6 +98,8 @@
     connectionId,
     profileId,
     remotePath,
+    remoteHistory,
+    remoteHistoryIndex,
     localPath,
     tabId,
     linked,

@@ -9,9 +9,16 @@
   import PaneColumns from "./PaneColumns.svelte";
   import PaneFooter from "./PaneFooter.svelte";
   import PaneIdentity from "./PaneIdentity.svelte";
+  import PaneMenu from "./PaneMenu.svelte";
   import PanePath from "./PanePath.svelte";
   import type { PaneEngine } from "../../lib/browser/pane-engine.svelte";
-  import type { BrowserSource, FileEntryView, Protocol } from "../../lib/ipc/types";
+  import type { Place } from "../../lib/browser/places";
+  import type {
+    BrowserSource,
+    DirectoryFavorite,
+    FileEntryView,
+    Protocol
+  } from "../../lib/ipc/types";
 
   let {
     source,
@@ -22,6 +29,12 @@
     transportWarning = null,
     offline = null,
     linked = false,
+    places = [],
+    directoryFavorites = [],
+    favoritesAvailable = false,
+    favoritesReason = undefined,
+    onplace,
+    onfavorite,
     ondisconnect,
     fallback
   }: {
@@ -37,6 +50,12 @@
       onchoose?: () => void;
     } | null;
     linked?: boolean;
+    places?: Place[];
+    directoryFavorites?: DirectoryFavorite[];
+    favoritesAvailable?: boolean;
+    favoritesReason?: string;
+    onplace?: (place: Place) => void;
+    onfavorite?: (favorite: DirectoryFavorite) => void;
     ondisconnect?: () => void;
     fallback?: Snippet;
   } = $props();
@@ -80,6 +99,16 @@
         {/if}
       {/if}
       {#snippet actions()}
+        <PaneMenu
+          {source}
+          {places}
+          {directoryFavorites}
+          {favoritesAvailable}
+          {favoritesReason}
+          currentPath={state.path}
+          {onplace}
+          {onfavorite}
+        />
         {#if !isLocal && connectionId && ondisconnect}
           <IconButton icon="x" label="Disconnect" onclick={ondisconnect} />
         {/if}

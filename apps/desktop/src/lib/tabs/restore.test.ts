@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../ipc/client", () => ({
   ipc: {
-    tabsRestore: vi.fn()
+    tabsRestore: vi.fn(),
+    connect: vi.fn(),
+    reconnect: vi.fn(),
+    disconnect: vi.fn()
   }
 }));
 
@@ -74,5 +77,45 @@ describe("tab restore", () => {
   it("returns no tabs when restoration is disabled", async () => {
     await expect(restoreTabs(false)).resolves.toEqual([]);
     expect(ipc.tabsRestore).not.toHaveBeenCalled();
+  });
+
+  it("honours the clean-workspace preference without touching the network", async () => {
+    await restoreTabs(false);
+    expect(ipc.connect).not.toHaveBeenCalled();
+    expect(ipc.reconnect).not.toHaveBeenCalled();
+  });
+
+  it("brings every restored tab back disconnected", async () => {
+    vi.mocked(ipc.tabsRestore).mockResolvedValue([
+      session({ id: "tab-1" }),
+      session({ id: "tab-2", connectionProfileId: null, currentPath: "." })
+    ]);
+
+    const restored = await restoreTabs(true);
+
+    expect(restored.map((tab) => tab.disconnected)).toEqual([true, true]);
+    expect(restored.every((tab) => tab.restored)).toBe(true);
+  });
+
+  it("makes no connection attempt of any kind", async () => {
+    vi.mocked(ipc.tabsRestore).mockResolvedValue([session()]);
+
+    await restoreTabs(true);
+
+    expect(ipc.tabsRestore).toHaveBeenCalledTimes(1);
+    expect(ipc.connect).not.toHaveBeenCalled();
+    expect(ipc.reconnect).not.toHaveBeenCalled();
+    expect(ipc.disconnect).not.toHaveBeenCalled();
+  });
+
+  it("only treats a tab as attached when its session is already open", async () => {
+    vi.mocked(ipc.tabsRestore).mockResolvedValue([
+      session({ id: "tab-1" }),
+      session({ id: "tab-2", connectionProfileId: "profile-2" })
+    ]);
+
+    const restored = await restoreTabs(true, ["profile-2"]);
+
+    expect(restored.map((tab) => tab.disconnected)).toEqual([true, false]);
   });
 });

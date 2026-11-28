@@ -45,6 +45,8 @@ export type PaneEngineOptions = {
   connectionId: string | null;
   profileId: string | null;
   remotePath: string | null;
+  remoteHistory?: string[];
+  remoteHistoryIndex?: number;
   localPath: string;
   linked: boolean;
   tabId: string | null;
@@ -639,24 +641,65 @@ export function createPaneEngine(readOptions: () => PaneEngineOptions) {
     }
   }
 
+  let connectionApplied = false;
+  /**
+   * Restores the active tab's own browsing state. Runs before the connection and
+   * path effects so a tab switch settles the panes without a second listing.
+   */
   let appliedTabId: string | null = untrack(() => opts().tabId);
 
   $effect(() => {
-    const initial = opts();
-    const id = initial.tabId;
+    const options = opts();
+    const tabId = options.tabId;
     untrack(() => {
-      if (!id || id === appliedTabId) {
+      if (!tabId || tabId === appliedTabId) {
         return;
       }
-      appliedTabId = id;
-      remote.sortKey = initial.defaultSortKey;
-      remote.sortDirection = initial.defaultSortDirection;
-      remote.showHidden = initial.defaultShowHidden;
-      remote.filter = initial.defaultFilter;
+      appliedTabId = tabId;
+      remote.sortKey = options.defaultSortKey;
+      remote.sortDirection = options.defaultSortDirection;
+      remote.showHidden = options.defaultShowHidden;
+      remote.filter = options.defaultFilter;
+      applyTabState(options);
     });
   });
 
-  let connectionApplied = false;
+  function applyTabState(options: PaneEngineOptions) {
+    const remoteMoved = !!options.connectionId && options.remotePath !== remote.path;
+    if (options.remotePath) {
+      remote.path = options.remotePath;
+      const history = options.remoteHistory?.length
+        ? [...options.remoteHistory]
+        : [options.remotePath];
+      remote.history = history;
+      remote.historyIndex = Math.min(
+        options.remoteHistoryIndex ?? history.length - 1,
+        history.length - 1
+      );
+    }
+    if (remoteMoved) {
+      void load(remote, false);
+    }
+    restoreSelection(remote, options.remoteSelectedItems);
+    const localMoved = options.localPath !== local.path;
+    local.path = options.localPath;
+    local.history = [options.localPath];
+    local.historyIndex = 0;
+    if (localMoved) {
+      // A tab switch restores the pane rather than navigating it, so the shell
+      // is told the new local path directly instead of via a mirror transition.
+      opts().onlocalpathchange?.(options.localPath);
+      void load(local, false);
+    }
+    restoreSelection(local, options.localSelectedItems);
+  }
+
+  function restoreSelection(state: PaneState, paths: string[]) {
+    state.selectedPaths = [...paths];
+    state.selectedPath = paths[0] ?? null;
+    state.selectionAnchor = paths[0] ?? null;
+  }
+
   let appliedConnectionId: string | null = null;
   $effect(() => {
     const { connectionId, remotePath } = opts();

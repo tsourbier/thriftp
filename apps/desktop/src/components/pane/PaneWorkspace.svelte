@@ -7,7 +7,8 @@
   import PaneView from "./PaneView.svelte";
   import Splitter from "./Splitter.svelte";
   import type { PaneEngine } from "../../lib/browser/pane-engine.svelte";
-  import type { Protocol } from "../../lib/ipc/types";
+  import type { Place } from "../../lib/browser/places";
+  import type { DirectoryFavorite, Protocol } from "../../lib/ipc/types";
 
   let {
     engine,
@@ -22,7 +23,13 @@
     fallback,
     dockOpen = false,
     dockCount = 0,
-    ondock
+    ondock,
+    places = [],
+    directoryFavorites = [],
+    favoritesAvailable = false,
+    favoritesReason = undefined,
+    onplace,
+    onfavorite
   }: {
     engine: PaneEngine;
     connectionId?: string | null;
@@ -41,6 +48,12 @@
     dockOpen?: boolean;
     dockCount?: number;
     ondock?: () => void;
+    places?: Place[];
+    directoryFavorites?: DirectoryFavorite[];
+    favoritesAvailable?: boolean;
+    favoritesReason?: string;
+    onplace?: (place: Place) => void;
+    onfavorite?: (favorite: DirectoryFavorite) => void;
   } = $props();
 
   let container = $state<HTMLElement | null>(null);
@@ -114,6 +127,12 @@
       {transportWarning}
       {offline}
       {linked}
+      {places}
+      {directoryFavorites}
+      {favoritesAvailable}
+      {favoritesReason}
+      {onplace}
+      {onfavorite}
       {ondisconnect}
     />
     <Splitter
@@ -130,6 +149,12 @@
       {transportWarning}
       {offline}
       {linked}
+      {places}
+      {directoryFavorites}
+      {favoritesAvailable}
+      {favoritesReason}
+      {onplace}
+      {onfavorite}
       {ondisconnect}
       {fallback}
     />

@@ -38,6 +38,8 @@
   import Inspector from "./components/inspector/Inspector.svelte";
   import { confirmAction } from "./lib/dialogs/confirm";
   import { newTab, restoreTabs } from "./lib/tabs/restore";
+  import { closeTab as closeTabInSet, reattachable } from "./lib/tabs/tab-set";
+  import { localPlaces, type Place } from "./lib/browser/places";
   import { prepareAndQuit } from "./lib/lifecycle/quit";
   import { subscribeTransferEvents } from "./lib/transfers/events";
   import { connectionStatistics } from "./lib/transfers/stats";
@@ -121,6 +123,7 @@
   let closedTabs = $state<BrowsingSession[]>([]);
   let activeTabId = $state<string | null>(null);
   let favorites = $state<DirectoryFavorite[]>([]);
+  let homeDirectory = $state("");
   let connectQuery = $state("");
   let favoritePath = $state<string | null>(null);
   let inspector = $state<{ source: BrowserSource; path: string } | null>(null);
@@ -171,6 +174,7 @@
   let refreshTick = $state(0);
 
   onMount(() => {
+    void resolveHome();
     void refresh();
     void refreshTransfers();
     void loadServerFavorites();
@@ -190,6 +194,8 @@
       if (!loaded) {
         return;
       }
+      // Restoration never reconnects (FR-059): no session is known to be open
+      // yet, so every restored tab comes back detached and needs a retry.
       void restoreTabs(loaded.restoreTabs).then((restored) => {
         tabs = restored;
         activeTabId = restored[0]?.id ?? null;
@@ -312,7 +318,14 @@
       tabs,
       recent: $connectionHistory,
       connectedProfileIds: active.map((connection) => connection.profileId),
-      canRefresh: Boolean(selectedConnection)
+      canRefresh: Boolean(selectedConnection),
+      reopenableSessions: reattachableSessions.map((session) => ({
+        connectionId: session.connectionId,
+        label: session.label,
+        protocol: session.protocol,
+        host: session.host
+      })),
+      closedTabs
     })
   );
 
@@ -334,27 +347,36 @@
     void loadFavorites(profileId);
   });
 
+  /**
+   * The local More menu lists real folders, so home is resolved rather than
+   * guessed. `browser_resolve_path` expands nothing, but `resolve_local` falls
+   * back to the home directory for a path that is not readable — "~" never is.
+   */
+  async function resolveHome() {
+    try {
+      const resolved = await ipc.resolvePath("local", "~");
+      homeDirectory = resolved.fallback === "none" ? "" : resolved.path;
+    } catch {
+      homeDirectory = "";
+    }
+  }
+
+  const panePlaces = $derived(localPlaces(homeDirectory));
+
   const reattachableSessions = $derived(
-    active
-      .filter(
-        (connection) =>
-          !tabs.some((tab) => tab.connectionProfileId === connection.profileId)
-      )
-      .map((connection) => {
-        const profile = profiles.find(
-          (candidate) => candidate.id === connection.profileId
-        );
-        const favorite = $serverFavorites.find(
-          (candidate) => candidate.connectionProfileId === connection.profileId
-        );
-        const known = profile ?? favorite ?? null;
-        return {
-          connectionId: connection.connectionId,
-          label: known?.displayName ?? connection.profileId,
-          protocol: connection.protocol,
-          host: known ? `${known.host}:${known.port}` : ""
-        };
-      })
+    reattachable(active, tabs).map((connection) => {
+      const profile = profiles.find((candidate) => candidate.id === connection.profileId);
+      const favorite = $serverFavorites.find(
+        (candidate) => candidate.connectionProfileId === connection.profileId
+      );
+      const known = profile ?? favorite ?? null;
+      return {
+        connectionId: connection.connectionId,
+        label: known?.displayName ?? connection.profileId,
+        protocol: connection.protocol,
+        host: known ? `${known.host}:${known.port}` : ""
+      };
+    })
   );
 
   const reachableDirectoryFavorites = $derived(
@@ -473,6 +495,25 @@
         break;
       case "toggle-hidden":
         toggleHiddenForActiveTab();
+        break;
+      case "toggle-dock":
+        dockOpen = !dockOpen;
+        break;
+      case "focus-pane":
+        panes.activate(entry.action.pane);
+        break;
+      case "new-tab": {
+        const tab = newTab(selectedConnection?.profileId ?? null, ".", tabDefaults());
+        tabs = [...tabs, tab];
+        activeTabId = tab.id;
+        void saveTabs();
+        break;
+      }
+      case "reopen-tab":
+        reopenTab(entry.action.session);
+        break;
+      case "resume-session":
+        reattachSession(entry.action.connectionId);
         break;
     }
   }
@@ -881,6 +922,18 @@
     }
   }
 
+  async function openPlace(place: Place) {
+    try {
+      const resolved = await ipc.resolvePath("local", place.path);
+      updateActiveTabLocalPath(resolved.path);
+      if (resolved.notice) {
+        notice = resolved.notice;
+      }
+    } catch (error) {
+      notice = detailsOf(error);
+    }
+  }
+
   function openFavorite(favorite: DirectoryFavorite) {
     const connection = active.find(
       (candidate) => candidate.profileId === favorite.connectionProfileId
@@ -942,20 +995,27 @@
   }
 
   function closeTab(tab: BrowsingSession) {
-    closedTabs = [...closedTabs, tab];
-    tabs = tabs.filter((candidate) => candidate.id !== tab.id);
-    if (activeTabId === tab.id) {
-      activeTabId = tabs[0]?.id ?? null;
+    const result = closeTabInSet({ tabs, activeTabId }, tab.id, tabDefaults());
+    if (!result.closed) {
+      return;
     }
+    closedTabs = [...closedTabs, result.closed];
+    tabs = result.tabs;
+    activeTabId = result.activeTabId;
+    const next = result.tabs.find((candidate) => candidate.id === result.activeTabId);
+    const connection = active.find(
+      (candidate) => candidate.profileId === next?.connectionProfileId
+    );
+    selectedConnectionId = connection?.connectionId ?? null;
     void saveTabs();
   }
 
-  function reopenTab() {
-    const tab = closedTabs[closedTabs.length - 1];
+  function reopenTab(target?: BrowsingSession) {
+    const tab = target ?? closedTabs[closedTabs.length - 1];
     if (!tab) {
       return;
     }
-    closedTabs = closedTabs.slice(0, -1);
+    closedTabs = closedTabs.filter((candidate) => candidate.id !== tab.id);
     tabs = [...tabs, tab];
     activeTabId = tab.id;
     void saveTabs();
@@ -1065,6 +1125,13 @@
     ftp: "FTP"
   };
 
+  function tabIdentity(tab: BrowsingSession): string | null {
+    const profile = profiles.find(
+      (candidate) => candidate.id === tab.connectionProfileId
+    );
+    return profile ? PROTOCOL_LABEL[profile.protocol] : null;
+  }
+
   /** The overlay the pane is waiting on, if any; feeds `verifying`. */
   const pendingPanePrompt = $derived(
     credentialRequest
@@ -1111,6 +1178,8 @@
     connectionId: paneHidesRemote ? null : (selectedConnection?.connectionId ?? null),
     profileId: selectedConnection?.profileId ?? null,
     remotePath: activeTab?.currentPath ?? null,
+    remoteHistory: activeTab?.history,
+    remoteHistoryIndex: activeTab?.historyIndex,
     localPath: activeTab?.localPath ?? ".",
     tabId: activeTab?.id ?? null,
     linked: linkPanes,
@@ -1568,6 +1637,7 @@
     {tabs}
     activeId={activeTab?.id ?? null}
     labelFor={tabLabel}
+    identityFor={tabIdentity}
     onselect={selectTab}
     onclose={closeTab}
     onadd={addTab}
@@ -1674,6 +1744,12 @@
     {dockOpen}
     dockCount={activeTransfers + pendingTransfers}
     ondock={() => (dockOpen = !dockOpen)}
+    places={panePlaces}
+    directoryFavorites={favorites}
+    favoritesAvailable={Boolean(selectedConnection)}
+    favoritesReason="Connect to a server to open its directory favorites."
+    onplace={(place) => void openPlace(place)}
+    onfavorite={openFavorite}
   />
 {/snippet}
 
