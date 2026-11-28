@@ -33,15 +33,15 @@ describe("PaneMenu", () => {
     });
 
     const menu = await open();
-    const items = Array.from(menu.querySelectorAll("button")).map((button) =>
-      button.textContent?.trim()
+    const items = Array.from(menu.querySelectorAll('[role^="menuitem"]')).map((item) =>
+      item.textContent?.trim()
     );
     expect(items.slice(0, 4)).toEqual(["Home", "Desktop", "Downloads", "Documents"]);
     expect(
-      screen.getByRole("button", { name: "Downloads" }).getAttribute("aria-current")
+      screen.getByRole("menuitem", { name: "Downloads" }).getAttribute("aria-current")
     ).toBe("true");
     expect(
-      screen.getByRole("button", { name: "Home" }).getAttribute("aria-current")
+      screen.getByRole("menuitem", { name: "Home" }).getAttribute("aria-current")
     ).toBeNull();
   });
 
@@ -50,7 +50,7 @@ describe("PaneMenu", () => {
     render(PaneMenu, { props: { source: "local", places, onplace } });
 
     await open();
-    await fireEvent.click(screen.getByRole("button", { name: "Documents" }));
+    await fireEvent.click(screen.getByRole("menuitem", { name: "Documents" }));
 
     expect(onplace).toHaveBeenCalledWith(
       expect.objectContaining({ id: "documents", path: "/Users/ana/Documents" })
@@ -69,7 +69,7 @@ describe("PaneMenu", () => {
     });
 
     const menu = await open();
-    const entry = screen.getByRole("button", { name: "Directory favorites" });
+    const entry = screen.getByRole("menuitem", { name: "Directory favorites" });
     expect((entry as HTMLButtonElement).disabled).toBe(true);
     expect(menu.textContent).toContain(
       "Connect to a server to open its directory favorites."
@@ -88,7 +88,7 @@ describe("PaneMenu", () => {
     });
 
     await open("More remote actions");
-    await fireEvent.click(screen.getByRole("button", { name: /Web root/ }));
+    await fireEvent.click(screen.getByRole("menuitem", { name: /Web root/ }));
 
     expect(onfavorite).toHaveBeenCalledWith(
       expect.objectContaining({ path: "/var/www" })

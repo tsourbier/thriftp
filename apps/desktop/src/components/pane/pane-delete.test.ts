@@ -87,7 +87,9 @@ describe("Pane delete confirmations", () => {
     await fireEvent.click(toolbar().getByRole("button", { name: "Delete" }));
 
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog.getAttribute("data-tone")).toBe("default");
+    expect(
+      within(dialog).queryByRole("button", { name: "Move to Trash" })?.className
+    ).not.toContain("btn--danger");
     expect(dialog.textContent).toContain("Move to the Trash?");
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeTruthy();
 
@@ -113,7 +115,9 @@ describe("Pane delete confirmations", () => {
     await fireEvent.click(toolbar().getByRole("button", { name: "Delete" }));
 
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog.getAttribute("data-tone")).toBe("danger");
+    expect(
+      within(dialog).getByRole("button", { name: "Delete permanently" }).className
+    ).toContain("btn--danger");
     expect(dialog.textContent).toContain("Delete on the server?");
     expect(dialog.textContent).toContain("cannot be undone");
 

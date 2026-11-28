@@ -21,6 +21,7 @@
     showHidden = false,
     dockOpen = false,
     dockCount = 0,
+    filterFocus = 0,
     onupload,
     ondownload,
     onnewfolder,
@@ -42,6 +43,7 @@
     showHidden?: boolean;
     dockOpen?: boolean;
     dockCount?: number;
+    filterFocus?: number;
     onupload: () => void;
     ondownload: () => void;
     onnewfolder: () => void;
@@ -53,7 +55,22 @@
     ondock: () => void;
   } = $props();
 
-  const state = $derived(
+  let filterInput = $state<HTMLInputElement | null>(null);
+
+  $effect(() => {
+    if (filterFocus > 0) {
+      filterInput?.focus();
+    }
+  });
+
+  function onFilterKeydown(event: KeyboardEvent) {
+    if (event.key === "Escape" && filter !== "") {
+      event.stopPropagation();
+      onfilter("");
+    }
+  }
+
+  const availability = $derived(
     toolbarAvailability({
       active,
       connected,
@@ -94,7 +111,7 @@
     <button
       class="tb"
       type="button"
-      disabled={!state.actions.upload.enabled}
+      disabled={!availability.actions.upload.enabled}
       aria-label={toolbarLabel("upload", localSelection)}
       onclick={() => run("upload")}
     >
@@ -104,7 +121,7 @@
     <button
       class="tb"
       type="button"
-      disabled={!state.actions.download.enabled}
+      disabled={!availability.actions.download.enabled}
       aria-label={toolbarLabel("download", remoteSelection)}
       onclick={() => run("download")}
     >
@@ -120,21 +137,21 @@
       icon="folder-plus"
       label={toolbarLabel("newFolder")}
       size="sm"
-      disabled={!state.actions.newFolder.enabled}
+      disabled={!availability.actions.newFolder.enabled}
       onclick={() => run("newFolder")}
     />
     <IconButton
       icon="pencil"
       label={toolbarLabel("rename")}
       size="sm"
-      disabled={!state.actions.rename.enabled}
+      disabled={!availability.actions.rename.enabled}
       onclick={() => run("rename")}
     />
     <IconButton
       icon="trash"
       label={toolbarLabel("delete")}
       size="sm"
-      disabled={!state.actions.delete.enabled}
+      disabled={!availability.actions.delete.enabled}
       onclick={() => run("delete")}
     />
   </div>
@@ -144,8 +161,10 @@
   <label class="field">
     <Icon name="search" size={13} />
     <input
+      bind:this={filterInput}
       value={filter}
       oninput={(event) => onfilter((event.currentTarget as HTMLInputElement).value)}
+      onkeydown={onFilterKeydown}
       type="search"
       placeholder={toolbarFilterPlaceholder(active)}
       aria-label="Filter entries"
@@ -159,21 +178,21 @@
       icon="link"
       label={toolbarLabel("link")}
       size="sm"
-      disabled={!state.actions.link.enabled}
-      pressed={state.actions.link.pressed}
+      disabled={!availability.actions.link.enabled}
+      pressed={availability.actions.link.pressed}
       onclick={() => run("link")}
     />
     <IconButton
-      icon={state.actions.hidden.pressed ? "eye" : "eye-off"}
+      icon={availability.actions.hidden.pressed ? "eye" : "eye-off"}
       label={toolbarLabel("hidden")}
       size="sm"
-      pressed={state.actions.hidden.pressed}
+      pressed={availability.actions.hidden.pressed}
       onclick={() => run("hidden")}
     />
     <button
       class="tb tb--icon"
       type="button"
-      aria-pressed={state.actions.dock.pressed}
+      aria-pressed={availability.actions.dock.pressed}
       title={toolbarLabel("dock")}
       aria-label={toolbarLabel("dock")}
       onclick={() => run("dock")}

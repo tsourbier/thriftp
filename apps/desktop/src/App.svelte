@@ -6,6 +6,8 @@
   import HostKeyPrompt from "./components/connections/HostKeyPrompt.svelte";
   import SecurityPrompt from "./components/connections/SecurityPrompt.svelte";
   import PaneWorkspace from "./components/pane/PaneWorkspace.svelte";
+  import PreferencesDialog from "./components/workspace/PreferencesDialog.svelte";
+  import QuitPromptDialog from "./components/workspace/QuitPromptDialog.svelte";
   import { createPaneEngine } from "./lib/browser/pane-engine.svelte";
   import InternalPreview from "./components/previews/InternalPreview.svelte";
   import TransferDock from "./components/dock/TransferDock.svelte";
@@ -53,7 +55,12 @@
     loadAutomation,
     revokeClient
   } from "./lib/automation/stores";
-  import { focusTrap } from "./lib/accessibility/focus";
+  import Button from "./components/common/Button.svelte";
+  import Dialog from "./components/common/Dialog.svelte";
+  import LiveRegion from "./components/common/LiveRegion.svelte";
+  import { announce } from "./lib/accessibility/announcer.svelte";
+  import { matchKeymap } from "./lib/keyboard/keymap";
+  import { detectPlatform } from "./lib/platform/glyphs";
   import { applyTheme } from "./lib/theme/apply";
   import { IpcError, ipc } from "./lib/ipc/client";
   import {
@@ -173,6 +180,28 @@
   let layoutSaveTimer: ReturnType<typeof setTimeout> | null = null;
   let refreshTick = $state(0);
 
+  /** The shortcut platform for the whole shell, shared with the pane engine. */
+  const platform = detectPlatform();
+
+  /** True while an overlay owns focus, which gates the command palette. */
+  const overlayOpen = $derived.by(
+    () =>
+      Boolean(editor) ||
+      Boolean(credentialRequest) ||
+      Boolean(securityProfile) ||
+      Boolean(securityFavorite) ||
+      Boolean(inspector) ||
+      Boolean(serverFavoriteEditor) ||
+      Boolean(serverFavoriteDraft) ||
+      Boolean(credentialImpactRequest) ||
+      Boolean(deleteCredentialRequest) ||
+      Boolean(serverCredentialRequest) ||
+      Boolean(preview) ||
+      Boolean(quitPrompt) ||
+      preferencesOpen ||
+      automationOpen
+  );
+
   onMount(() => {
     void resolveHome();
     void refresh();
@@ -268,6 +297,26 @@
       dispose?.();
       unlistenClose?.();
     };
+  });
+
+  // FR-085: status changes reach assistive technology politely, focus untouched.
+  let lastAnnouncement = "";
+
+  $effect(() => {
+    const text = notice?.message ?? null;
+    if (!text || text === lastAnnouncement) {
+      return;
+    }
+    lastAnnouncement = text;
+    announce(text);
+  });
+
+  $effect(() => {
+    if (!transferNotice || transferNotice === lastAnnouncement) {
+      return;
+    }
+    lastAnnouncement = transferNotice;
+    announce(transferNotice);
   });
 
   $effect(() => {
@@ -553,31 +602,43 @@
   }
 
   function handleGlobalKeydown(event: KeyboardEvent) {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-      const modalOpen =
-        Boolean(editor) ||
-        Boolean(credentialRequest) ||
-        Boolean(securityProfile) ||
-        Boolean(securityFavorite) ||
-        Boolean(inspector) ||
-        Boolean(serverFavoriteEditor) ||
-        Boolean(serverFavoriteDraft) ||
-        Boolean(credentialImpactRequest) ||
-        Boolean(deleteCredentialRequest) ||
-        Boolean(serverCredentialRequest) ||
-        Boolean(preview) ||
-        Boolean(quitPrompt) ||
-        preferencesOpen ||
-        automationOpen;
-      if (modalOpen) {
-        return;
+    const intent = matchKeymap(event, "app", platform);
+    if (!intent) {
+      if (event.key === "Escape" && paletteOpen) {
+        paletteOpen = false;
       }
-      event.preventDefault();
-      paletteOpen = true;
       return;
     }
-    if (event.key === "Escape" && paletteOpen) {
-      paletteOpen = false;
+    switch (intent) {
+      case "palette":
+        if (overlayOpen) {
+          return;
+        }
+        event.preventDefault();
+        paletteOpen = true;
+        return;
+      case "toggle-dock":
+        event.preventDefault();
+        dockOpen = !dockOpen;
+        return;
+      case "link-panes":
+        if (!selectedConnection) {
+          return;
+        }
+        event.preventDefault();
+        linkPanes = !linkPanes;
+        return;
+      case "toggle-hidden":
+        event.preventDefault();
+        panes.toggleHidden();
+        toggleHiddenForActiveTab();
+        return;
+      case "refresh-panes":
+        event.preventDefault();
+        refreshTick += 1;
+        return;
+      default:
+        return;
     }
   }
 
@@ -1193,6 +1254,7 @@
     defaultFilter: activeTab?.viewSettings.filter ?? "",
     refreshSignal: refreshTick,
     splitRatio: workspaceLayout.splitRatio,
+    platform,
     onpreview: openPreview,
     oninspect: (entry, source) => (inspector = { source, path: entry.path }),
     ontransferstarted: refreshTransfers,
@@ -1750,6 +1812,7 @@
     favoritesReason="Connect to a server to open its directory favorites."
     onplace={(place) => void openPlace(place)}
     onfavorite={openFavorite}
+    onfavoritepath={(path) => (favoritePath = path)}
   />
 {/snippet}
 
@@ -1799,36 +1862,23 @@
   {dockOpen}
 />
 
+<LiveRegion />
+
 {#if automationOpen}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    tabindex="-1"
-    use:focusTrap
-    aria-label="MCP automation controls"
-    onmousedown={(event) => {
-      if (event.target === event.currentTarget) {
-        automationOpen = false;
-      }
-    }}
-  >
-    <div class="automation-panel">
-      <div class="automation-head">
-        <h2>MCP automation</h2>
-        <button type="button" onclick={() => (automationOpen = false)}>Close</button>
-      </div>
-      <AutomationPanel
-        status={$automationStatus}
-        onenable={(mode) => void enableAutomation(mode)}
-        ondisable={() => void disableAutomation()}
-        onapprove={(input) => void approveClient(input)}
-        ondeny={(requestId) => void denyClient(requestId)}
-        onrevoke={(fingerprint) => void revokeClient(fingerprint)}
-        ondisconnect={(fingerprint) => void disconnectClient(fingerprint)}
-      />
-    </div>
-  </div>
+  <Dialog title="MCP automation" size="panel" oncancel={() => (automationOpen = false)}>
+    <AutomationPanel
+      status={$automationStatus}
+      onenable={(mode) => void enableAutomation(mode)}
+      ondisable={() => void disableAutomation()}
+      onapprove={(input) => void approveClient(input)}
+      ondeny={(requestId) => void denyClient(requestId)}
+      onrevoke={(fingerprint) => void revokeClient(fingerprint)}
+      ondisconnect={(fingerprint) => void disconnectClient(fingerprint)}
+    />
+    {#snippet footer()}
+      <Button variant="quiet" onclick={() => (automationOpen = false)}>Close</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 {#if paletteOpen}
@@ -1841,353 +1891,147 @@
 {/if}
 
 {#if editor}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Connection editor"
-  >
-    <ConnectionEditor
-      profile={editor.profile}
-      prefill={editor.prefill ?? null}
-      onsave={saveProfile}
-      oncancel={() => (editor = null)}
-    />
-  </div>
+  <ConnectionEditor
+    profile={editor.profile}
+    prefill={editor.prefill ?? null}
+    onsave={saveProfile}
+    oncancel={() => (editor = null)}
+  />
 {/if}
 
 {#if credentialRequest}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Credentials required"
-  >
-    <CredentialPrompt
-      profileName={credentialRequest.profile.displayName}
-      message={credentialMessage()}
-      secretKind={credentialRequest.profile.authMethod === "sshPrivateKey"
-        ? "passphrase"
-        : "password"}
-      onsubmit={submitCredential}
-      oncancel={() => (credentialRequest = null)}
-    />
-  </div>
+  <CredentialPrompt
+    profileName={credentialRequest.profile.displayName}
+    message={credentialMessage()}
+    secretKind={credentialRequest.profile.authMethod === "sshPrivateKey"
+      ? "passphrase"
+      : "password"}
+    onsubmit={submitCredential}
+    oncancel={() => (credentialRequest = null)}
+  />
 {/if}
 
 {#if inspector}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="File information"
-  >
-    <Inspector
-      source={inspector.source}
-      connectionId={selectedConnection?.connectionId ?? null}
-      path={inspector.path}
-      onclose={() => (inspector = null)}
-    />
-  </div>
+  <Inspector
+    source={inspector.source}
+    connectionId={selectedConnection?.connectionId ?? null}
+    path={inspector.path}
+    onclose={() => (inspector = null)}
+  />
 {/if}
 
 {#if serverFavoriteEditor}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Edit server favorite"
-  >
-    <EditFavoriteDialog
-      favorite={serverFavoriteEditor}
-      reusable={serverFavoriteReusable}
-      onsave={saveServerFavoriteEdit}
-      ontest={testServerFavorite}
-      onremovecredential={() => {
-        if (serverFavoriteEditor) {
-          void requestRemoveFavoriteCredential(serverFavoriteEditor);
-        }
-      }}
-      oncancel={() => (serverFavoriteEditor = null)}
-    />
-  </div>
+  <EditFavoriteDialog
+    favorite={serverFavoriteEditor}
+    reusable={serverFavoriteReusable}
+    onsave={saveServerFavoriteEdit}
+    ontest={testServerFavorite}
+    onremovecredential={() => {
+      if (serverFavoriteEditor) {
+        void requestRemoveFavoriteCredential(serverFavoriteEditor);
+      }
+    }}
+    oncancel={() => (serverFavoriteEditor = null)}
+  />
 {/if}
 
 {#if serverFavoriteDraft}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Save server favorite"
-  >
-    <SaveFavoriteDialog
-      initial={serverFavoriteDraft.initial}
-      reusable={serverFavoriteReusable}
-      onsave={createServerFavorite}
-      oncancel={() => (serverFavoriteDraft = null)}
-    />
-  </div>
+  <SaveFavoriteDialog
+    initial={serverFavoriteDraft.initial}
+    reusable={serverFavoriteReusable}
+    onsave={createServerFavorite}
+    oncancel={() => (serverFavoriteDraft = null)}
+  />
 {/if}
 
 {#if credentialImpactRequest}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Credential impact"
-  >
-    <CredentialImpactDialog
-      impact={credentialImpactRequest.impact}
-      action={credentialImpactRequest.kind === "remove" ? "remove" : "update"}
-      onconfirm={() => void confirmCredentialImpact()}
-      oncancel={() => (credentialImpactRequest = null)}
-    />
-  </div>
+  <CredentialImpactDialog
+    impact={credentialImpactRequest.impact}
+    action={credentialImpactRequest.kind === "remove" ? "remove" : "update"}
+    onconfirm={() => void confirmCredentialImpact()}
+    oncancel={() => (credentialImpactRequest = null)}
+  />
 {/if}
 
 {#if deleteCredentialRequest}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Credential deletion"
-  >
-    <DeleteCredentialDialog
-      onkeep={() => void resolveOrphanedCredential(false)}
-      ondelete={() => void resolveOrphanedCredential(true)}
-      oncancel={() => (deleteCredentialRequest = null)}
-    />
-  </div>
+  <DeleteCredentialDialog
+    onkeep={() => void resolveOrphanedCredential(false)}
+    ondelete={() => void resolveOrphanedCredential(true)}
+    oncancel={() => (deleteCredentialRequest = null)}
+  />
 {/if}
 
 {#if serverCredentialRequest}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Server favorite credential required"
-  >
-    <CredentialPromptDialog
-      code={serverCredentialRequest.code}
-      favoriteName={serverCredentialRequest.favorite.displayName}
-      secretKind={favoriteSecretKind(serverCredentialRequest.favorite)}
-      onsubmit={submitServerCredential}
-      oncancel={() => (serverCredentialRequest = null)}
-    />
-  </div>
+  <CredentialPromptDialog
+    code={serverCredentialRequest.code}
+    favoriteName={serverCredentialRequest.favorite.displayName}
+    secretKind={favoriteSecretKind(serverCredentialRequest.favorite)}
+    onsubmit={submitServerCredential}
+    oncancel={() => (serverCredentialRequest = null)}
+  />
 {/if}
 
 {#if favoritePath}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Save directory favorite"
-  >
-    <SaveDirectoryFavoriteDialog
-      path={favoritePath}
-      onsave={saveFavorite}
-      oncancel={() => (favoritePath = null)}
-    />
-  </div>
+  <SaveDirectoryFavoriteDialog
+    path={favoritePath}
+    onsave={saveFavorite}
+    oncancel={() => (favoritePath = null)}
+  />
 {/if}
 
 {#if preview}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="File preview"
-  >
-    <InternalPreview
-      source={preview.source}
-      connectionId={selectedConnection?.connectionId ?? null}
-      path={preview.path}
-      name={preview.name}
-      onclose={() => (preview = null)}
-    />
-  </div>
+  <InternalPreview
+    source={preview.source}
+    connectionId={selectedConnection?.connectionId ?? null}
+    path={preview.path}
+    name={preview.name}
+    onclose={() => (preview = null)}
+  />
 {/if}
 
 {#if quitPrompt}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Transfers in progress"
-  >
-    <div class="quit-dialog">
-      <h2>Transfers are still running</h2>
-      <p>
-        Wait for active transfers to finish, or cancel them before quitting. Thriftp does
-        not quit silently while transfers remain.
-      </p>
-      <div class="actions">
-        <button type="button" onclick={waitForTransfers}>Wait for completion</button>
-        <button type="button" class="danger" onclick={quitAfterCancelling}>
-          Cancel transfers and quit
-        </button>
-        <button type="button" onclick={() => (quitPrompt = false)}>Stay</button>
-      </div>
-    </div>
-  </div>
+  <QuitPromptDialog
+    onwait={waitForTransfers}
+    onquit={quitAfterCancelling}
+    oncancel={() => (quitPrompt = false)}
+  />
 {/if}
 
 {#if preferencesOpen && preferences}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Preferences"
-  >
-    <form
-      class="preferences"
-      onsubmit={(event) => {
-        event.preventDefault();
-        void savePreferences(preferences);
-      }}
-    >
-      <h2>Preferences</h2>
-      <label>
-        Theme
-        <select bind:value={preferences.theme}>
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-      </label>
-      <label class="inline">
-        <input type="checkbox" bind:checked={preferences.restoreTabs} />
-        Restore open tabs on launch
-      </label>
-      <label class="inline">
-        <input type="checkbox" bind:checked={preferences.showHiddenFiles} />
-        Show hidden files by default
-      </label>
-      <label>
-        Default concurrency
-        <input
-          type="number"
-          min="1"
-          max="16"
-          bind:value={preferences.defaultConcurrency}
-        />
-      </label>
-      <label>
-        Preview mode
-        <select bind:value={preferences.previewMode}>
-          <option value="auto">Automatic</option>
-          <option value="native">Native when available</option>
-          <option value="internal">Internal</option>
-        </select>
-      </label>
-      <div class="actions">
-        <button type="button" onclick={() => (preferencesOpen = false)}>Cancel</button>
-        <button type="submit">Save</button>
-      </div>
-    </form>
-  </div>
+  <PreferencesDialog
+    {preferences}
+    onsave={(next) => void savePreferences(next)}
+    oncancel={() => (preferencesOpen = false)}
+  />
 {/if}
 
 {#if securityProfile || securityFavorite}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Unencrypted FTP warning"
-  >
-    <SecurityPrompt
-      title="Unencrypted FTP connection"
-      message="Plain FTP does not encrypt your credentials or file data. Continue only if you trust this network and server."
-      confirmLabel="Connect anyway"
-      onconfirm={confirmPlainFtp}
-      oncancel={() => {
-        securityProfile = null;
-        securityFavorite = null;
-      }}
-    />
-  </div>
+  <SecurityPrompt
+    title="Unencrypted FTP connection"
+    message="Plain FTP does not encrypt your credentials or file data. Continue only if you trust this network and server."
+    confirmLabel="Connect anyway"
+    danger
+    onconfirm={confirmPlainFtp}
+    oncancel={() => {
+      securityProfile = null;
+      securityFavorite = null;
+    }}
+  />
 {/if}
 
 {#if hostKeyRequest}
-  <div
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    use:focusTrap
-    aria-label="Verify SSH host key"
-  >
-    <HostKeyPrompt
-      profileName={hostKeyRequest.profile.displayName}
-      host={hostKeyRequest.profile.host}
-      port={hostKeyRequest.profile.port}
-      fingerprint={hostKeyRequest.fingerprint}
-      changed={hostKeyRequest.changed}
-      ontrust={() => void trustHostKey()}
-      oncancel={() => (hostKeyRequest = null)}
-    />
-  </div>
+  <HostKeyPrompt
+    profileName={hostKeyRequest.profile.displayName}
+    host={hostKeyRequest.profile.host}
+    port={hostKeyRequest.profile.port}
+    fingerprint={hostKeyRequest.fingerprint}
+    changed={hostKeyRequest.changed}
+    ontrust={() => void trustHostKey()}
+    oncancel={() => (hostKeyRequest = null)}
+  />
 {/if}
 
 <style>
-  .preferences {
-    display: grid;
-    gap: 0.65rem;
-    min-width: 22rem;
-  }
-  .preferences h2 {
-    margin: 0;
-    font-size: 1rem;
-  }
-  .preferences label {
-    display: grid;
-    gap: 0.25rem;
-    font-size: 0.85rem;
-  }
-  .preferences label.inline {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-  .preferences .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-  }
-  .automation-panel {
-    display: grid;
-    gap: 0.5rem;
-    min-width: 24rem;
-    max-width: min(48rem, 90vw);
-    max-height: 85vh;
-    overflow: auto;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    padding: 0.75rem;
-  }
-  .automation-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .automation-head h2 {
-    margin: 0;
-    font-size: 1rem;
-  }
   .connection-picker {
     display: flex;
     flex-wrap: wrap;
@@ -2220,42 +2064,6 @@
     margin: 0;
     padding: 0.5rem 1rem;
     background: var(--surface-muted);
-    color: var(--danger-text);
-  }
-  .modal {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: 1rem;
-    background: rgb(0 0 0 / 0.25);
-  }
-  .modal > :global(*) {
-    background: Canvas;
-    border-radius: 0.5rem;
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.2);
-    padding: 1rem;
-  }
-  .quit-dialog {
-    display: grid;
-    gap: 0.75rem;
-    max-width: 34rem;
-  }
-  .quit-dialog h2 {
-    margin: 0;
-    font-size: 1rem;
-  }
-  .quit-dialog p {
-    margin: 0;
-    font-size: 0.85rem;
-  }
-  .quit-dialog .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.5rem;
-  }
-  .quit-dialog .danger {
     color: var(--danger-text);
   }
 </style>

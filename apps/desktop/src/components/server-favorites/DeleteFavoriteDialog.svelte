@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { ServerFavoriteView } from "../../lib/ipc/types";
+  import Button from "../common/Button.svelte";
+  import Dialog from "../common/Dialog.svelte";
 
   let {
     favorite,
@@ -12,32 +14,13 @@
   } = $props();
 </script>
 
-<div
-  class="dialog"
-  role="dialog"
-  aria-modal="true"
-  aria-labelledby="delete-favorite-title"
->
-  <h2 id="delete-favorite-title">Delete favorite?</h2>
+<Dialog title="Delete favorite?" role="alertdialog" {oncancel}>
   <p>
     Delete <strong>{favorite.displayName}</strong>? The saved connection is removed. Any
     active connection stays connected until you disconnect it.
   </p>
-  <div class="actions">
-    <button type="button" onclick={onconfirm}>Delete</button>
-    <button type="button" onclick={oncancel}>Cancel</button>
-  </div>
-</div>
-
-<style>
-  .dialog {
-    border: 1px solid var(--server-favorites-border, #d0d0d0);
-    border-radius: 0.4rem;
-    padding: 1rem;
-    background: Canvas;
-  }
-  .actions {
-    display: flex;
-    gap: 0.5rem;
-  }
-</style>
+  {#snippet footer()}
+    <Button variant="quiet" onclick={oncancel}>Cancel</Button>
+    <Button variant="danger" onclick={onconfirm}>Delete</Button>
+  {/snippet}
+</Dialog>

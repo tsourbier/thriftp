@@ -1,45 +1,35 @@
 <script lang="ts">
+  import Button from "../common/Button.svelte";
+  import Dialog from "../common/Dialog.svelte";
+  import Icon from "../common/Icon.svelte";
+
   let {
     title,
     message,
     confirmLabel = "Continue",
+    danger = false,
     onconfirm,
     oncancel
   }: {
     title: string;
     message: string;
     confirmLabel?: string;
+    /** Certificate and host-key refusals are shown as dangerous. */
+    danger?: boolean;
     onconfirm: () => void;
     oncancel: () => void;
   } = $props();
 </script>
 
-<div class="prompt" role="alertdialog" aria-modal="true" aria-label={title} tabindex="-1">
-  <h2>{title}</h2>
-  <p>{message}</p>
-  <div class="actions">
-    <button type="button" onclick={oncancel}>Cancel</button>
-    <button type="button" onclick={onconfirm}>{confirmLabel}</button>
-  </div>
-</div>
-
-<style>
-  .prompt {
-    display: grid;
-    gap: 0.6rem;
-    max-width: 28rem;
-  }
-  h2 {
-    font-size: 1rem;
-    margin: 0;
-  }
-  p {
-    margin: 0;
-    font-size: 0.9rem;
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-  }
-</style>
+<Dialog {title} role="alertdialog" {oncancel}>
+  <p class={danger ? "dialog__notice" : "dialog__note"}>
+    <Icon name="alert" size={13} />
+    <span>{message}</span>
+  </p>
+  {#snippet footer()}
+    <Button variant="quiet" onclick={oncancel}>Cancel</Button>
+    <Button variant={danger ? "danger" : "primary"} onclick={onconfirm}
+      >{confirmLabel}</Button
+    >
+  {/snippet}
+</Dialog>

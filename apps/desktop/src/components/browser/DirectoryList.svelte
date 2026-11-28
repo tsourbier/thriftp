@@ -17,7 +17,8 @@
     selectedPaths = [],
     source = "local",
     onselect,
-    onopen
+    onopen,
+    oncontext
   }: {
     entries: FileEntryView[];
     loading?: boolean;
@@ -30,6 +31,8 @@
       modifiers: { shift: boolean; toggle: boolean }
     ) => void;
     onopen: (entry: FileEntryView) => void;
+    /** Opens the row context menu; `null` means the empty area below the rows. */
+    oncontext?: (entry: FileEntryView | null, position: { x: number; y: number }) => void;
   } = $props();
 
   /** Kept in step with `--h-row` in tokens.css; the virtual window maths needs it. */
@@ -88,6 +91,18 @@
       aria-multiselectable="true"
       use:measureViewport
       {onscroll}
+      oncontextmenu={(event) => {
+        if (!oncontext) {
+          return;
+        }
+        event.preventDefault();
+        const row = (event.target as HTMLElement | null)?.closest<HTMLElement>(".row");
+        const path = row?.dataset.path;
+        oncontext(entries.find((entry) => entry.path === path) ?? null, {
+          x: event.clientX,
+          y: event.clientY
+        });
+      }}
       tabindex="0"
       aria-label="Files"
     >
@@ -100,6 +115,7 @@
             class:is-selected={isSelected(entry)}
             role="option"
             aria-selected={isSelected(entry)}
+            data-path={entry.path}
             tabindex="-1"
             draggable="true"
             style="transform: translateY({top}px)"

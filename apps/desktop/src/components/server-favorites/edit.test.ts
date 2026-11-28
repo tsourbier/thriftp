@@ -67,12 +67,12 @@ describe("EditFavoriteDialog", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(oncancel).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("alertdialog", { name: "Discard unsaved changes" })
+      screen.getByRole("alertdialog", { name: "Discard unsaved changes?" })
     ).toBeTruthy();
 
     await fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
     expect(
-      screen.queryByRole("alertdialog", { name: "Discard unsaved changes" })
+      screen.queryByRole("alertdialog", { name: "Discard unsaved changes?" })
     ).toBeNull();
 
     await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));

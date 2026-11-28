@@ -1,5 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import Button from "../common/Button.svelte";
+  import Dialog from "../common/Dialog.svelte";
   import SshKeyField from "./SshKeyField.svelte";
   import type { ParsedTarget } from "../../lib/connect/composer";
   import type {
@@ -21,6 +23,8 @@
     onsave: (profile: ConnectionProfile, secret?: string) => void;
     oncancel: () => void;
   } = $props();
+
+  const formId = $props.id();
 
   const defaultPorts: Record<Protocol, number> = {
     ftp: 21,
@@ -89,112 +93,110 @@
   );
 </script>
 
-<form class="editor" onsubmit={submit}>
-  <h2>{profile ? "Edit connection" : "New connection"}</h2>
+<Dialog title={profile ? "Edit connection" : "New connection"} {oncancel}>
+  <form id={formId} class="editor" onsubmit={submit}>
+    <label>
+      Name
+      <input bind:value={displayName} required maxlength="200" />
+    </label>
 
-  <label>
-    Name
-    <input bind:value={displayName} required maxlength="200" />
-  </label>
+    <label>
+      Group
+      <input bind:value={groupLabel} maxlength="100" placeholder="Optional" />
+    </label>
 
-  <label>
-    Group
-    <input bind:value={groupLabel} maxlength="100" placeholder="Optional" />
-  </label>
+    <label>
+      Protocol
+      <select
+        bind:value={protocol}
+        onchange={(event) => changeProtocol(event.currentTarget.value as Protocol)}
+      >
+        <option value="ftp">FTP</option>
+        <option value="ftpsExplicit">FTPS (explicit)</option>
+        <option value="ftpsImplicit">FTPS (implicit)</option>
+        <option value="sftp">SFTP</option>
+      </select>
+    </label>
 
-  <label>
-    Protocol
-    <select
-      bind:value={protocol}
-      onchange={(event) => changeProtocol(event.currentTarget.value as Protocol)}
-    >
-      <option value="ftp">FTP</option>
-      <option value="ftpsExplicit">FTPS (explicit)</option>
-      <option value="ftpsImplicit">FTPS (implicit)</option>
-      <option value="sftp">SFTP</option>
-    </select>
-  </label>
+    <label>
+      Host
+      <input bind:value={host} required maxlength="255" />
+    </label>
 
-  <label>
-    Host
-    <input bind:value={host} required maxlength="255" />
-  </label>
+    <label>
+      Port
+      <input type="number" bind:value={port} min="1" max="65535" required />
+    </label>
 
-  <label>
-    Port
-    <input type="number" bind:value={port} min="1" max="65535" required />
-  </label>
+    <label>
+      Username
+      <input bind:value={username} required maxlength="255" />
+    </label>
 
-  <label>
-    Username
-    <input bind:value={username} required maxlength="255" />
-  </label>
+    <label>
+      Authentication
+      <select bind:value={authMethod}>
+        <option value="password">Password</option>
+        {#if protocol === "sftp"}
+          <option value="sshPrivateKey">SSH private key</option>
+        {/if}
+      </select>
+    </label>
 
-  <label>
-    Authentication
-    <select bind:value={authMethod}>
-      <option value="password">Password</option>
-      {#if protocol === "sftp"}
-        <option value="sshPrivateKey">SSH private key</option>
-      {/if}
-    </select>
-  </label>
+    {#if authMethod === "sshPrivateKey"}
+      <SshKeyField bind:value={sshKeyRef} />
+    {/if}
 
-  {#if authMethod === "sshPrivateKey"}
-    <SshKeyField bind:value={sshKeyRef} />
-  {/if}
+    <label>
+      {authMethod === "sshPrivateKey" ? "Key passphrase" : "Password"}
+      <input
+        type="password"
+        bind:value={secret}
+        autocomplete="new-password"
+        placeholder={profile
+          ? "Leave blank to keep the saved credential"
+          : "Optional; saved in the OS keychain"}
+      />
+    </label>
 
-  <label>
-    {authMethod === "sshPrivateKey" ? "Key passphrase" : "Password"}
-    <input
-      type="password"
-      bind:value={secret}
-      autocomplete="new-password"
-      placeholder={profile
-        ? "Leave blank to keep the saved credential"
-        : "Optional; saved in the OS keychain"}
-    />
-  </label>
-
-  <label>
-    Timeout (seconds)
-    <input type="number" bind:value={timeoutSeconds} min="1" max="300" required />
-  </label>
-
-  <div class="actions">
-    <button type="button" onclick={oncancel}>Cancel</button>
-    <button type="submit" disabled={!canSubmit}>{profile ? "Save" : "Create"}</button>
-  </div>
-</form>
+    <label>
+      Timeout (seconds)
+      <input type="number" bind:value={timeoutSeconds} min="1" max="300" required />
+    </label>
+  </form>
+  {#snippet footer()}
+    <Button variant="quiet" onclick={oncancel}>Cancel</Button>
+    <Button variant="primary" type="submit" form={formId} disabled={!canSubmit}>
+      {profile ? "Save" : "Create"}
+    </Button>
+  {/snippet}
+</Dialog>
 
 <style>
   .editor {
     display: grid;
-    gap: 0.6rem;
-    padding: 1rem;
-    border: 1px solid #d0d0d0;
-    border-radius: 0.5rem;
-    background: Canvas;
-    max-height: 90vh;
-    overflow: auto;
-  }
-  h2 {
-    font-size: 1rem;
-    margin: 0;
+    gap: var(--space-12);
   }
   label {
     display: grid;
-    gap: 0.25rem;
-    font-size: 0.85rem;
+    gap: var(--space-4);
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
   }
   input,
   select {
-    padding: 0.35rem;
+    height: 28px;
+    padding: 0 var(--space-8);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    background: var(--surface-sunken);
     font: inherit;
+    font-size: var(--text-sm);
+    color: var(--text-primary);
   }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
   }
 </style>

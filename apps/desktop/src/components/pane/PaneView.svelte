@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import DirectoryList from "../browser/DirectoryList.svelte";
+  import ContextMenu from "../common/ContextMenu.svelte";
+  import { createRowMenu } from "../../lib/browser/row-menu.svelte";
   import IconButton from "../common/IconButton.svelte";
   import ProtoPill from "../common/ProtoPill.svelte";
   import SecurityChip from "../common/SecurityChip.svelte";
@@ -11,7 +13,9 @@
   import PaneIdentity from "./PaneIdentity.svelte";
   import PaneMenu from "./PaneMenu.svelte";
   import PanePath from "./PanePath.svelte";
-  import type { PaneEngine } from "../../lib/browser/pane-engine.svelte";
+  import { announce } from "../../lib/accessibility/announcer.svelte";
+  import type { MenuEntry, MenuItem } from "../common/menu-types";
+  import type { PaneEngine, PaneState } from "../../lib/browser/pane-engine.svelte";
   import type { Place } from "../../lib/browser/places";
   import type {
     BrowserSource,
@@ -36,6 +40,7 @@
     onplace,
     onfavorite,
     ondisconnect,
+    onfavoritepath,
     fallback
   }: {
     source: BrowserSource;
@@ -57,6 +62,8 @@
     onplace?: (place: Place) => void;
     onfavorite?: (favorite: DirectoryFavorite) => void;
     ondisconnect?: () => void;
+    /** Offers the pane's current directory to the connection's favorites. */
+    onfavoritepath?: (path: string) => void;
     fallback?: Snippet;
   } = $props();
 
@@ -68,6 +75,206 @@
     modifiers: { shift: boolean; toggle: boolean }
   ) {
     engine.selectEntry(state, entry, modifiers);
+  }
+
+  const rowMenu = createRowMenu();
+
+  const canTransfer = $derived(Boolean(connectionId));
+
+  function selectedCount(target: PaneState): number {
+    return engine.selectedEntries(target).length;
+  }
+
+  function openRowMenu(entry: FileEntryView | null, position: { x: number; y: number }) {
+    if (entry) {
+      const selected = state.selectedPaths.includes(entry.path);
+      if (!selected) {
+        engine.selectEntry(state, entry);
+      }
+    }
+    rowMenu.open(entry, position);
+  }
+
+  function copyPath(entry: FileEntryView): void {
+    void navigator.clipboard
+      .writeText(entry.path)
+      .then(() => announce(`Copied ${entry.path}`))
+      .catch(() => announce("The path could not be copied to the clipboard."));
+  }
+
+  function rowEntries(entry: FileEntryView | null): MenuEntry[] {
+    if (!entry) {
+      return [
+        {
+          kind: "item",
+          item: {
+            id: "new-folder",
+            label: "New folder…",
+            icon: "folder-plus",
+            shortcut: { key: "n", mod: true, shift: true },
+            onselect: () => engine.newFolder(state)
+          }
+        },
+        {
+          kind: "item",
+          item: {
+            id: "refresh",
+            label: "Refresh",
+            icon: "refresh",
+            shortcut: { key: "F5" },
+            onselect: () => void engine.load(state)
+          }
+        },
+        {
+          kind: "item",
+          item: {
+            id: "show-hidden",
+            label: state.showHidden ? "Hide dotfiles" : "Show hidden files",
+            icon: state.showHidden ? "eye-off" : "eye",
+            shortcut: { key: "h", mod: true, shift: true },
+            checked: state.showHidden,
+            onselect: () => (state.showHidden = !state.showHidden)
+          }
+        },
+        ...(isLocal ? [] : paneFavoriteEntry())
+      ];
+    }
+
+    const directory = entry.entryType === "directory";
+    const many = selectedCount(state) > 1;
+    return [
+      {
+        kind: "item",
+        item: {
+          id: "open",
+          label: directory ? "Open" : "Open with default app",
+          icon: directory ? "folder" : "file",
+          shortcut: { key: "Enter" },
+          onselect: () => engine.openEntry(state, entry)
+        }
+      },
+      {
+        kind: "item",
+        item: {
+          id: "quick-look",
+          label: "Quick look",
+          icon: "eye",
+          shortcut: { key: "Space" },
+          disabled: directory,
+          onselect: () => engine.openEntry(state, entry)
+        }
+      },
+      {
+        kind: "item",
+        item: {
+          id: "inspect",
+          label: "Get info",
+          icon: "file-text",
+          onselect: () => engine.inspectSelected(state)
+        }
+      },
+      { kind: "separator" },
+      {
+        kind: "item",
+        item: isLocal
+          ? {
+              id: "upload",
+              label: many ? `Upload ${selectedCount(state)} items` : "Upload to remote",
+              icon: "arrow-up",
+              shortcut: { key: "u", mod: true },
+              disabled: !canTransfer,
+              onselect: () => void engine.uploadSelected()
+            }
+          : {
+              id: "download",
+              label: many
+                ? `Download ${selectedCount(state)} items`
+                : "Download to local",
+              icon: "arrow-down",
+              shortcut: { key: "d", mod: true },
+              disabled: !canTransfer,
+              onselect: () => void engine.downloadSelected()
+            }
+      },
+      {
+        kind: "item",
+        item: {
+          id: "rename",
+          label: "Rename…",
+          icon: "pencil",
+          shortcut: { key: "F2" },
+          disabled: many,
+          onselect: () => engine.renameSelected(state)
+        }
+      },
+      { kind: "separator" },
+      {
+        kind: "item",
+        item: {
+          id: "copy-path",
+          label: "Copy path",
+          icon: "file-text",
+          onselect: () => copyPath(entry)
+        }
+      },
+      ...(isLocal ? [] : paneFavoriteEntry()),
+      { kind: "separator" },
+      {
+        kind: "item",
+        item: {
+          id: "delete",
+          label: isLocal ? "Move to Trash…" : "Delete from server…",
+          icon: "trash",
+          danger: true,
+          disabled: many,
+          shortcut: { key: "Backspace", mod: true },
+          onselect: () => void engine.deleteSelected(state)
+        }
+      }
+    ];
+  }
+
+  function paneFavoriteEntry(): MenuEntry[] {
+    if (!isLocal && favoritesAvailable && onfavoritepath) {
+      return [
+        {
+          kind: "item",
+          item: {
+            id: "favorite-current",
+            label: "Favorite this folder…",
+            icon: "star",
+            onselect: () => onfavoritepath?.(state.path)
+          }
+        }
+      ];
+    }
+    return [];
+  }
+
+  function selectRowEntry(item: MenuItem): void {
+    rowMenu.close();
+    item.onselect?.();
+  }
+
+  /** Context-menu keys open the menu on the focused row, or on the folder. */
+  function contextKeys(event: KeyboardEvent): boolean {
+    const wanted = event.key === "ContextMenu" || (event.shiftKey && event.key === "F10");
+    if (!wanted) {
+      return false;
+    }
+    event.preventDefault();
+    const row = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+      '[role="option"]'
+    );
+    const rect = row?.getBoundingClientRect();
+    const entry =
+      state.entries.find((candidate) => state.selectedPaths.includes(candidate.path)) ??
+      null;
+    openRowMenu(entry, {
+      x: rect ? rect.left + 24 : 24,
+      y: rect ? rect.bottom : 24
+    });
+    return true;
   }
 </script>
 
@@ -106,8 +313,17 @@
           {favoritesAvailable}
           {favoritesReason}
           currentPath={state.path}
+          showHidden={state.showHidden}
           {onplace}
           {onfavorite}
+          onnewfolder={() => engine.newFolder(state)}
+          onrefresh={() => void engine.load(state)}
+          onshowhidden={() => (state.showHidden = !state.showHidden)}
+          onfavoritecurrent={() => {
+            if (!isLocal) {
+              onfavoritepath?.(state.path);
+            }
+          }}
         />
         {#if !isLocal && connectionId && ondisconnect}
           <IconButton icon="x" label="Disconnect" onclick={ondisconnect} />
@@ -155,7 +371,16 @@
     <div
       class="list"
       role="presentation"
-      onkeydown={(event) => engine.keydown(event, state, entries)}
+      onkeydown={(event) => {
+        if (!contextKeys(event)) {
+          engine.keydown(event, state, entries);
+        }
+      }}
+      oncontextmenu={(event) => {
+        event.preventDefault();
+        engine.activate(source);
+        openRowMenu(null, { x: event.clientX, y: event.clientY });
+      }}
     >
       <PaneColumns
         {source}
@@ -172,6 +397,10 @@
         {source}
         {onselect}
         onopen={(entry) => engine.openEntry(state, entry)}
+        oncontext={(entry, position) => {
+          engine.activate(source);
+          openRowMenu(entry, position);
+        }}
       />
     </div>
   {:else}
@@ -211,7 +440,16 @@
         class="list"
         role="presentation"
         inert={Boolean(offline)}
-        onkeydown={(event) => engine.keydown(event, state, entries)}
+        onkeydown={(event) => {
+          if (!contextKeys(event)) {
+            engine.keydown(event, state, entries);
+          }
+        }}
+        oncontextmenu={(event) => {
+          event.preventDefault();
+          engine.activate(source);
+          openRowMenu(null, { x: event.clientX, y: event.clientY });
+        }}
       >
         <PaneColumns
           {source}
@@ -228,6 +466,10 @@
           {source}
           {onselect}
           onopen={(entry) => engine.openEntry(state, entry)}
+          oncontext={(entry, position) => {
+            engine.activate(source);
+            openRowMenu(entry, position);
+          }}
         />
       </div>
     {:else if fallback}
@@ -237,6 +479,17 @@
     {/if}
   {/if}
 </Pane>
+
+{#if rowMenu.target}
+  <ContextMenu
+    label={isLocal ? "Local file actions" : "Remote file actions"}
+    x={rowMenu.target.x}
+    y={rowMenu.target.y}
+    entries={rowEntries(rowMenu.target.entry)}
+    onselect={selectRowEntry}
+    onclose={() => rowMenu.close()}
+  />
+{/if}
 
 <style>
   .pane-chip {
