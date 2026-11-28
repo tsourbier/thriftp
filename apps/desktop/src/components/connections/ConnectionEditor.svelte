@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import SshKeyField from "./SshKeyField.svelte";
+  import type { ParsedTarget } from "../../lib/connect/composer";
   import type {
     AuthMethod,
     ConnectionProfile,
@@ -10,10 +11,13 @@
 
   let {
     profile,
+    prefill = null,
     onsave,
     oncancel
   }: {
     profile?: ConnectionProfile | null;
+    /** Seeds host/port/protocol/user from the composer; never a saved field. */
+    prefill?: ParsedTarget | null;
     onsave: (profile: ConnectionProfile, secret?: string) => void;
     oncancel: () => void;
   } = $props();
@@ -27,10 +31,14 @@
 
   let displayName = $state(untrack(() => profile?.displayName ?? ""));
   let groupLabel = $state(untrack(() => profile?.groupLabel ?? ""));
-  let protocol = $state<Protocol>(untrack(() => profile?.protocol ?? "sftp"));
-  let host = $state(untrack(() => profile?.host ?? ""));
-  let port = $state(untrack(() => profile?.port ?? defaultPorts[protocol]));
-  let username = $state(untrack(() => profile?.username ?? ""));
+  let protocol = $state<Protocol>(
+    untrack(() => profile?.protocol ?? prefill?.protocol ?? "sftp")
+  );
+  let host = $state(untrack(() => profile?.host ?? prefill?.host ?? ""));
+  let port = $state(
+    untrack(() => profile?.port ?? prefill?.port ?? defaultPorts[protocol])
+  );
+  let username = $state(untrack(() => profile?.username ?? prefill?.user ?? ""));
   let authMethod = $state<AuthMethod>(untrack(() => profile?.authMethod ?? "password"));
   let timeoutSeconds = $state(untrack(() => profile?.timeoutSeconds ?? 30));
   let sshKeyRef = $state(untrack(() => profile?.sshKeyRef ?? ""));

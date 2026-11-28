@@ -19,7 +19,7 @@
   import CredentialUnavailableBanner from "./components/server-favorites/CredentialUnavailableBanner.svelte";
   import CredentialImpactDialog from "./components/server-favorites/CredentialImpactDialog.svelte";
   import DeleteCredentialDialog from "./components/server-favorites/DeleteCredentialDialog.svelte";
-  import ConnectionHub from "./components/workspace/ConnectionHub.svelte";
+  import ConnectView from "./components/connect/ConnectView.svelte";
   import AppShell from "./components/chrome/AppShell.svelte";
   import Titlebar from "./components/chrome/Titlebar.svelte";
   import StatusBar from "./components/chrome/StatusBar.svelte";
@@ -73,7 +73,6 @@
     CredentialImpact,
     CredentialPolicy,
     FileEntryView,
-    HubTab,
     Preferences,
     Priority,
     QueueView,
@@ -84,10 +83,16 @@
     TransferView,
     WorkspaceLayout
   } from "./lib/ipc/types";
+  import type { ParsedTarget } from "./lib/connect/composer";
+  import { securityForProtocol } from "./lib/connect/security";
+  import { projectRightPaneState } from "./lib/workspace/pane-state";
 
   let profiles = $state<ConnectionProfile[]>([]);
   let active = $state<ConnectionView[]>([]);
-  let editor = $state<{ profile: ConnectionProfile | null } | null>(null);
+  let editor = $state<{
+    profile: ConnectionProfile | null;
+    prefill?: ParsedTarget;
+  } | null>(null);
   let credentialRequest = $state<{
     profile: ConnectionProfile;
     code: string;
@@ -116,6 +121,7 @@
   let closedTabs = $state<BrowsingSession[]>([]);
   let activeTabId = $state<string | null>(null);
   let favorites = $state<DirectoryFavorite[]>([]);
+  let connectQuery = $state("");
   let favoritePath = $state<string | null>(null);
   let inspector = $state<{ source: BrowserSource; path: string } | null>(null);
   let quitPrompt = $state(false);
@@ -320,13 +326,77 @@
   );
 
   $effect(() => {
-    const profileId = selectedConnection?.profileId;
+    const profileId = selectedConnection?.profileId ?? activeTab?.connectionProfileId;
     if (!profileId) {
       favorites = [];
       return;
     }
     void loadFavorites(profileId);
   });
+
+  const reattachableSessions = $derived(
+    active
+      .filter(
+        (connection) =>
+          !tabs.some((tab) => tab.connectionProfileId === connection.profileId)
+      )
+      .map((connection) => {
+        const profile = profiles.find(
+          (candidate) => candidate.id === connection.profileId
+        );
+        const favorite = $serverFavorites.find(
+          (candidate) => candidate.connectionProfileId === connection.profileId
+        );
+        const known = profile ?? favorite ?? null;
+        return {
+          connectionId: connection.connectionId,
+          label: known?.displayName ?? connection.profileId,
+          protocol: connection.protocol,
+          host: known ? `${known.host}:${known.port}` : ""
+        };
+      })
+  );
+
+  const reachableDirectoryFavorites = $derived(
+    favorites.filter((favorite) => {
+      const profile = $serverFavorites.find(
+        (candidate) => candidate.connectionProfileId === favorite.connectionProfileId
+      );
+      const root = profile?.localPath;
+      if (!root) {
+        return false;
+      }
+      const panePath = activeTab?.localPath ?? ".";
+      return (
+        panePath === root || panePath.startsWith(root.endsWith("/") ? root : `${root}/`)
+      );
+    })
+  );
+
+  function reattachSession(connectionId: string) {
+    const connection = active.find(
+      (candidate) => candidate.connectionId === connectionId
+    );
+    if (!connection) {
+      return;
+    }
+    selectedConnectionId = connection.connectionId;
+    ensureTab(connection);
+  }
+
+  function connectProfileById(profileId: string) {
+    const favorite = $serverFavorites.find(
+      (candidate) => candidate.connectionProfileId === profileId
+    );
+    if (favorite) {
+      void connectServerFavorite(favorite);
+      return;
+    }
+    const profile = profiles.find((candidate) => candidate.id === profileId);
+    if (profile) {
+      void requestConnect(profile);
+    }
+  }
 
   function scheduleLayoutSave() {
     if (layoutSaveTimer) {
@@ -343,10 +413,6 @@
   function updateLayout(patch: Partial<WorkspaceLayout>) {
     workspaceLayout = normalizeLayout({ ...workspaceLayout, ...patch });
     scheduleLayoutSave();
-  }
-
-  function setHubTab(tab: HubTab) {
-    updateLayout({ hubTab: tab });
   }
 
   function commitSplit(ratio: number) {
@@ -615,6 +681,16 @@
     }
   }
 
+  async function chooseAnotherServer(connectionId: string) {
+    const connection = active.find(
+      (candidate) => candidate.connectionId === connectionId
+    );
+    if (connection) {
+      await disconnect(connection);
+    }
+    selectedConnectionId = null;
+  }
+
   async function confirmPlainFtp() {
     const profile = securityProfile;
     const favorite = securityFavorite;
@@ -828,6 +904,21 @@
       activeTabId = existing.id;
       return;
     }
+    // A tab with no session yet takes on the new one instead of leaving an
+    // orphan behind (FR-012).
+    const freeTab =
+      tabs.find((tab) => tab.id === activeTabId && tab.connectionProfileId === null) ??
+      tabs.find((tab) => tab.connectionProfileId === null);
+    if (freeTab) {
+      tabs = tabs.map((tab) =>
+        tab.id === freeTab.id
+          ? { ...tab, connectionProfileId: connection.profileId, restored: false }
+          : tab
+      );
+      activeTabId = freeTab.id;
+      void saveTabs();
+      return;
+    }
     const tab = newTab(connection.profileId, ".", tabDefaults());
     tabs = [...tabs, tab];
     activeTabId = tab.id;
@@ -966,6 +1057,44 @@
     ftp: "FTP"
   };
 
+  /** The overlay the pane is waiting on, if any; feeds `verifying`. */
+  const pendingPanePrompt = $derived(
+    credentialRequest
+      ? ("credential" as const)
+      : hostKeyRequest
+        ? ("host_key" as const)
+        : securityFavorite || securityProfile
+          ? ("plain_ftp" as const)
+          : null
+  );
+
+  /** The right pane's presentation state, projected from the IPC layer. */
+  const rightPaneState = $derived(
+    projectRightPaneState({
+      connection: selectedConnection,
+      displayName: selectedConnectionLabel(),
+      pendingPrompt: pendingPanePrompt,
+      lastListingId: activeTab?.currentPath ?? null
+    })
+  );
+
+  /** `disconnecting` and `restoring` never show remote content (FR-016). */
+  const paneHidesRemote = $derived(
+    rightPaneState.kind === "disconnecting" || rightPaneState.kind === "restoring"
+  );
+
+  const offlinePane = $derived.by(() => {
+    const state = rightPaneState;
+    if (state.kind !== "offline") {
+      return null;
+    }
+    return {
+      reason: state.reason.message,
+      onreconnect: () => connectProfileById(state.profileId),
+      onchoose: () => void chooseAnotherServer(state.connectionId)
+    };
+  });
+
   const statusConnectionState = $derived(
     !selectedConnection
       ? ("disconnected" as const)
@@ -976,10 +1105,14 @@
           : ("connecting" as const)
   );
 
+  const selectedSecurity = $derived(
+    selectedConnection ? securityForProtocol(selectedConnection.protocol) : null
+  );
+
   const statusSecurityLabel = $derived(
     selectedConnection
       ? `${PROTOCOL_LABEL[selectedConnection.protocol]} · ${
-          selectedConnection.protocol === "ftp" ? "not encrypted" : "verified"
+          selectedSecurity?.plaintext ? "not encrypted" : "verified"
         }`
       : undefined
   );
@@ -1477,22 +1610,28 @@
 
 {#snippet panesSlot()}
   {#snippet remoteFallback()}
-    <ConnectionHub
+    <ConnectView
       favorites={$serverFavorites}
+      directoryFavorites={reachableDirectoryFavorites}
       history={$connectionHistory}
-      hubTab={workspaceLayout.hubTab}
-      onselecttab={setHubTab}
+      sessions={reattachableSessions}
+      query={connectQuery}
+      selectedTargetId={selectedConnection?.profileId ?? undefined}
       onconnect={connectServerFavorite}
-      onhistoryconnect={connectHistoryEntry}
+      onsession={(session) => reattachSession(session.connectionId)}
+      onrecent={connectHistoryEntry}
+      ondirectoryfavorite={(favorite) => connectProfileById(favorite.connectionProfileId)}
       onedit={(favorite) => void openServerFavoriteEditor(favorite)}
       ondelete={deleteServerFavorite}
       onpin={pinServerFavorite}
-      oncreate={() => void openServerFavoriteDraft()}
+      oncreate={() => (editor = { profile: null })}
       onclearhistory={clearConnectionHistory}
+      onnavigate={(target) => (editor = { profile: null, prefill: target })}
     />
   {/snippet}
   <DualPane
-    connectionId={selectedConnection?.connectionId ?? null}
+    connectionId={paneHidesRemote ? null : (selectedConnection?.connectionId ?? null)}
+    offline={offlinePane}
     connectionLabel={selectedConnectionLabel()}
     protocol={selectedConnection?.protocol ?? null}
     transportWarning={selectedConnection?.transportWarning?.message ?? null}
@@ -1553,6 +1692,7 @@
 {#snippet statusbarSlot()}
   <StatusBar
     connectionState={statusConnectionState}
+    securityPlaintext={selectedSecurity?.plaintext ?? false}
     connectionLabel={selectedConnectionLabel()}
     securityLabel={statusSecurityLabel}
     message={statusMessage}
@@ -1623,6 +1763,7 @@
   >
     <ConnectionEditor
       profile={editor.profile}
+      prefill={editor.prefill ?? null}
       onsave={saveProfile}
       oncancel={() => (editor = null)}
     />
