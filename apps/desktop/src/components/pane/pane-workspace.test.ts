@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import DualPane from "./DualPane.svelte";
+import PaneWorkspaceHarness from "./pane-workspace.harness.svelte";
 
 vi.mock("../../lib/ipc/client", () => ({
   ipc: {
@@ -16,10 +16,10 @@ import { ipc } from "../../lib/ipc/client";
 
 afterEach(cleanup);
 
-describe("DualPane split shell", () => {
+describe("Pane workspace", () => {
   it("places Disconnect beside the remote title and invokes it", async () => {
     const ondisconnect = vi.fn();
-    render(DualPane, {
+    render(PaneWorkspaceHarness, {
       props: {
         connectionId: "connection-1",
         connectionLabel: "Example",
@@ -32,12 +32,12 @@ describe("DualPane split shell", () => {
   });
 
   it("hides Disconnect without an active connection", () => {
-    render(DualPane, { props: { connectionId: null } });
+    render(PaneWorkspaceHarness, { props: { connectionId: null } });
     expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
   });
 
   it("renders an independent listing container in each pane", () => {
-    render(DualPane, {
+    render(PaneWorkspaceHarness, {
       props: { connectionId: "connection-1", connectionLabel: "Example" }
     });
     const listings = screen.getAllByLabelText("Directory contents");
@@ -50,7 +50,7 @@ describe("DualPane split shell", () => {
       entryType: "directory"
     } as never);
     const onremotepathchange = vi.fn();
-    render(DualPane, {
+    render(PaneWorkspaceHarness, {
       props: {
         connectionId: "connection-1",
         linked: true,
@@ -72,7 +72,7 @@ describe("DualPane split shell", () => {
   it("leaves the counterpart unchanged when the mirrored location is unavailable", async () => {
     vi.mocked(ipc.stat).mockRejectedValue(new Error("not found"));
     const onremotepathchange = vi.fn();
-    render(DualPane, {
+    render(PaneWorkspaceHarness, {
       props: {
         connectionId: "connection-1",
         linked: true,
@@ -95,7 +95,7 @@ describe("DualPane split shell", () => {
     } as never);
     vi.mocked(ipc.probeDirectory).mockResolvedValue(false);
     const onremotepathchange = vi.fn();
-    render(DualPane, {
+    render(PaneWorkspaceHarness, {
       props: {
         connectionId: "connection-1",
         linked: true,
@@ -114,7 +114,7 @@ describe("DualPane split shell", () => {
 
   it("does not navigate on toggle when Link is enabled", async () => {
     const onremotepathchange = vi.fn();
-    const { rerender } = render(DualPane, {
+    const { rerender } = render(PaneWorkspaceHarness, {
       props: {
         connectionId: "connection-1",
         linked: false,
@@ -137,7 +137,7 @@ describe("DualPane split shell", () => {
   });
 
   it("applies the persisted view settings when the active tab changes", async () => {
-    const { rerender } = render(DualPane, {
+    const { rerender } = render(PaneWorkspaceHarness, {
       props: {
         connectionId: "connection-1",
         tabId: "tab-a",
@@ -173,7 +173,7 @@ describe("DualPane split shell", () => {
     vi.mocked(ipc.probeDirectory).mockResolvedValue(true);
     const onlocalpathchange = vi.fn();
     const onremotepathchange = vi.fn();
-    const { rerender } = render(DualPane, {
+    const { rerender } = render(PaneWorkspaceHarness, {
       props: {
         connectionId: "connection-1",
         tabId: "tab-a",
@@ -207,7 +207,7 @@ describe("DualPane split shell", () => {
     } as never);
     vi.mocked(ipc.probeDirectory).mockResolvedValue(true);
     const onremotepathchange = vi.fn();
-    render(DualPane, {
+    render(PaneWorkspaceHarness, {
       props: {
         connectionId: "connection-1",
         linked: true,
@@ -227,7 +227,7 @@ describe("DualPane split shell", () => {
     } as never);
     vi.mocked(ipc.probeDirectory).mockResolvedValue(true);
     const onremotepathchange = vi.fn();
-    const { container } = render(DualPane, {
+    const { container } = render(PaneWorkspaceHarness, {
       props: {
         connectionId: "connection-1",
         linked: true,
@@ -249,7 +249,7 @@ describe("DualPane split shell", () => {
   });
 
   it("always renders local and remote panes with a keyboard separator", async () => {
-    render(DualPane, { props: { connectionId: null } });
+    render(PaneWorkspaceHarness, { props: { connectionId: null } });
     expect(screen.getByRole("region", { name: "Local files" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Remote files" })).toBeTruthy();
     const separator = screen.getByRole("separator");

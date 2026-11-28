@@ -4,7 +4,7 @@ import AppShell from "../../components/chrome/AppShell.svelte";
 import Titlebar from "../../components/chrome/Titlebar.svelte";
 import StatusBar from "../../components/chrome/StatusBar.svelte";
 import BreadcrumbBar from "../../components/browser/BreadcrumbBar.svelte";
-import DualPane from "../../components/browser/DualPane.svelte";
+import PaneWorkspaceHarness from "../../components/pane/pane-workspace.harness.svelte";
 import Toolbar from "../../components/chrome/Toolbar.svelte";
 import CommandPalette from "../../components/workspace/CommandPalette.svelte";
 import { buildEntries } from "../commands/registry";
@@ -43,7 +43,7 @@ describe("workspace accessibility", () => {
   });
 
   it("keeps the local pane on the left and the remote pane on the right", () => {
-    const { container } = render(DualPane, { props: { connectionId: null } });
+    const { container } = render(PaneWorkspaceHarness, { props: { connectionId: null } });
     const panes = Array.from(container.querySelectorAll("section.pane"));
 
     expect(panes).toHaveLength(2);
@@ -89,7 +89,7 @@ describe("workspace accessibility", () => {
   });
 
   it("exposes the split separator and its value", () => {
-    render(DualPane, { props: { connectionId: null } });
+    render(PaneWorkspaceHarness, { props: { connectionId: null } });
     const separator = screen.getByRole("separator");
     expect(separator.getAttribute("aria-valuenow")).toBe("50");
     expect(separator.getAttribute("tabindex")).toBe("0");
