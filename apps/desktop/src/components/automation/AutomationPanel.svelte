@@ -36,7 +36,6 @@
 
 <section class="automation-panel" aria-label="MCP automation">
   <header>
-    <h2>MCP automation</h2>
     {#if status?.enabled}
       <button type="button" onclick={ondisable}>Disable MCP</button>
     {:else}

@@ -29,7 +29,8 @@
     favoritesAvailable = false,
     favoritesReason = undefined,
     onplace,
-    onfavorite
+    onfavorite,
+    onfavoritepath
   }: {
     engine: PaneEngine;
     connectionId?: string | null;
@@ -54,6 +55,8 @@
     favoritesReason?: string;
     onplace?: (place: Place) => void;
     onfavorite?: (favorite: DirectoryFavorite) => void;
+    /** Saves the remote pane's current folder as a directory favorite (FR-045). */
+    onfavoritepath?: (path: string) => void;
   } = $props();
 
   let container = $state<HTMLElement | null>(null);
@@ -159,6 +162,7 @@
       {favoritesReason}
       {onplace}
       {onfavorite}
+      {onfavoritepath}
       {ondisconnect}
       {fallback}
     />
@@ -166,46 +170,34 @@
 </div>
 
 {#if engine.conflict}
-  <div class="overlay" role="presentation">
-    <div class="panel">
-      <ConflictDialog
-        destination={engine.conflict.destination}
-        onexisting={(policy, applyToAll, renamed) =>
-          void engine.resolveConflict(policy, applyToAll, renamed)}
-        oncancel={() => engine.cancelConflict()}
-      />
-    </div>
-  </div>
+  <ConflictDialog
+    destination={engine.conflict.destination}
+    onexisting={(policy, applyToAll, renamed) =>
+      void engine.resolveConflict(policy, applyToAll, renamed)}
+    oncancel={() => engine.cancelConflict()}
+  />
 {/if}
 
 {#if engine.confirmation}
-  <div class="overlay" role="presentation">
-    <div class="panel">
-      <ConfirmDialog
-        title={engine.confirmation.title}
-        message={engine.confirmation.message}
-        detail={engine.confirmation.detail}
-        confirmLabel={engine.confirmation.confirmLabel}
-        tone={engine.confirmation.tone}
-        onconfirm={() => engine.resolveConfirmation(true)}
-        oncancel={() => engine.resolveConfirmation(false)}
-      />
-    </div>
-  </div>
+  <ConfirmDialog
+    title={engine.confirmation.title}
+    message={engine.confirmation.message}
+    detail={engine.confirmation.detail}
+    confirmLabel={engine.confirmation.confirmLabel}
+    tone={engine.confirmation.tone}
+    onconfirm={() => engine.resolveConfirmation(true)}
+    oncancel={() => engine.resolveConfirmation(false)}
+  />
 {/if}
 
 {#if engine.prompt}
-  <div class="overlay" role="presentation">
-    <div class="panel">
-      <TextPrompt
-        title={engine.prompt.title}
-        label={engine.prompt.label}
-        initial={engine.prompt.initial}
-        onsubmit={(value) => engine.submitPrompt(value)}
-        oncancel={() => engine.cancelPrompt()}
-      />
-    </div>
-  </div>
+  <TextPrompt
+    title={engine.prompt.title}
+    label={engine.prompt.label}
+    initial={engine.prompt.initial}
+    onsubmit={(value) => engine.submitPrompt(value)}
+    oncancel={() => engine.cancelPrompt()}
+  />
 {/if}
 
 <style>
@@ -224,19 +216,5 @@
     background: var(--border-default);
     min-height: 0;
     min-width: 0;
-  }
-  .overlay {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: 1rem;
-    background: rgb(0 0 0 / 0.25);
-  }
-  .panel {
-    background: var(--surface-raised);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-dialog);
-    padding: 1rem;
   }
 </style>

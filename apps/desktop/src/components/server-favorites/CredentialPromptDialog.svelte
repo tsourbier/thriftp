@@ -1,4 +1,8 @@
 <script lang="ts">
+  import Button from "../common/Button.svelte";
+  import Dialog from "../common/Dialog.svelte";
+  import TextField from "../common/TextField.svelte";
+
   let {
     code = "credential_missing",
     favoriteName = "this favorite",
@@ -39,52 +43,44 @@
 </script>
 
 <form
-  class="dialog"
   onsubmit={(event) => {
     event.preventDefault();
     onsubmit(secret, canSave && save);
   }}
+  aria-label="Credential required"
 >
-  <h2>Credential required</h2>
-  <p>{message}</p>
-  <label>
-    {credentialLabel}
-    <input type="password" bind:value={secret} required />
-  </label>
-  <label class="checkbox">
-    <input type="checkbox" bind:checked={save} disabled={!canSave} />
-    Save securely
-  </label>
-  {#if code === "credential_store_unavailable"}
-    <p class="warning" role="alert">
-      Saving is unavailable; this credential will be discarded after the session.
-    </p>
-  {/if}
-  <div class="actions">
-    <button type="submit">Connect</button>
-    <button type="button" onclick={oncancel}>Cancel</button>
-  </div>
+  <Dialog title="Credential required" {oncancel}>
+    <p>{message}</p>
+    <TextField
+      label={credentialLabel}
+      bind:value={secret}
+      type="password"
+      autocomplete="current-password"
+      required
+    />
+    <label class="save">
+      <input type="checkbox" bind:checked={save} disabled={!canSave} />
+      Save securely
+    </label>
+    {#if code === "credential_store_unavailable"}
+      <p class="dialog__note" role="alert">
+        Saving is unavailable; this credential will be discarded after the session.
+      </p>
+    {/if}
+    {#snippet footer()}
+      <Button variant="quiet" onclick={oncancel}>Cancel</Button>
+      <Button variant="primary" type="submit">Connect</Button>
+    {/snippet}
+  </Dialog>
 </form>
 
 <style>
-  .dialog {
-    display: grid;
-    gap: 0.5rem;
-    border: 1px solid var(--server-favorites-border, #d0d0d0);
-    border-radius: 0.4rem;
-    padding: 1rem;
-    background: Canvas;
-  }
-  .checkbox {
+  .save {
     display: flex;
-    gap: 0.4rem;
     align-items: center;
-  }
-  .warning {
-    color: var(--server-favorites-warning, #9a6700);
-  }
-  .actions {
-    display: flex;
-    gap: 0.5rem;
+    gap: var(--space-6);
+    margin-top: var(--space-12);
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
   }
 </style>

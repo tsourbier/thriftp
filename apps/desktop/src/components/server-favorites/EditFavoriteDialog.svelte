@@ -5,6 +5,8 @@
     ServerFavoriteInput,
     ServerFavoriteView
   } from "../../lib/ipc/types";
+  import Button from "../common/Button.svelte";
+  import Dialog from "../common/Dialog.svelte";
   import SaveFavoriteDialog from "./SaveFavoriteDialog.svelte";
 
   let {
@@ -43,68 +45,43 @@
   }
 </script>
 
-<div class="edit-favorite">
-  <p class="warning" role="note">
-    Editing connection identity fields invalidates the current credential. Active
-    connections keep their original settings.
-  </p>
-  <SaveFavoriteDialog
-    initial={favorite}
-    initialPolicy={favorite.credentialPolicy}
-    title="Edit server favorite"
-    {reusable}
-    {onsave}
-    {ontest}
-    onchange={() => (dirty = true)}
-    oncancel={requestCancel}
-  />
-  {#if favorite.hasSavedCredential && onremovecredential}
-    <button type="button" class="remove-credential" onclick={onremovecredential}>
-      Remove saved credential
-    </button>
-  {/if}
-  {#if confirmDiscard}
-    <div class="discard" role="alertdialog" aria-label="Discard unsaved changes">
-      <p>Discard unsaved changes?</p>
-      <div class="actions">
-        <button type="button" onclick={oncancel}>Discard changes</button>
-        <button type="button" onclick={() => (confirmDiscard = false)}>
-          Keep editing
-        </button>
-      </div>
-    </div>
-  {/if}
-</div>
+<SaveFavoriteDialog
+  initial={favorite}
+  initialPolicy={favorite.credentialPolicy}
+  title="Edit server favorite"
+  {reusable}
+  {onsave}
+  {ontest}
+  onchange={() => (dirty = true)}
+  oncancel={requestCancel}
+>
+  {#snippet note()}
+    <p class="dialog__note" role="note">
+      Editing connection identity fields invalidates the current credential. Active
+      connections keep their original settings.
+    </p>
+  {/snippet}
+  {#snippet secondaryAction()}
+    {#if favorite.hasSavedCredential && onremovecredential}
+      <Button variant="quiet" onclick={onremovecredential}>Remove saved credential</Button
+      >
+    {/if}
+  {/snippet}
+</SaveFavoriteDialog>
 
-<style>
-  .edit-favorite {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    max-height: 85vh;
-    min-height: 0;
-  }
-  .edit-favorite > :global(.save-favorite) {
-    min-height: 0;
-  }
-  .warning {
-    color: var(--server-favorites-warning, #9a6700);
-  }
-  .discard {
-    border: 1px solid #d0a000;
-    border-radius: 0.4rem;
-    padding: 0.75rem;
-    background: #fff8e1;
-  }
-  .discard p {
-    margin: 0 0 0.5rem;
-  }
-  .actions {
-    display: flex;
-    gap: 0.5rem;
-  }
-  .remove-credential {
-    justify-self: start;
-    color: var(--server-favorites-error, #8a0000);
-  }
-</style>
+{#if confirmDiscard}
+  <Dialog
+    title="Discard unsaved changes?"
+    role="alertdialog"
+    oncancel={() => (confirmDiscard = false)}
+  >
+    <p>Your edits to this favorite will be lost.</p>
+    {#snippet footer()}
+      <span class="dialog__push"></span>
+      <Button variant="quiet" onclick={() => (confirmDiscard = false)}>
+        Keep editing
+      </Button>
+      <Button variant="danger" onclick={oncancel}>Discard changes</Button>
+    {/snippet}
+  </Dialog>
+{/if}

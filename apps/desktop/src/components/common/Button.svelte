@@ -7,6 +7,7 @@
     block = false,
     disabled = false,
     type = "button",
+    form,
     title,
     onclick,
     children
@@ -16,6 +17,8 @@
     block?: boolean;
     disabled?: boolean;
     type?: "button" | "submit";
+    /** Id of a form the button submits, for actions rendered outside it. */
+    form?: string;
     title?: string;
     onclick?: (event: MouseEvent) => void;
     children: Snippet;
@@ -30,6 +33,7 @@
   class:btn--sm={size === "sm"}
   class:btn--block={block}
   {type}
+  {form}
   {disabled}
   {title}
   onclick={(event) => onclick?.(event)}

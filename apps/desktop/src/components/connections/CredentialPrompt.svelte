@@ -1,4 +1,8 @@
 <script lang="ts">
+  import Button from "../common/Button.svelte";
+  import Dialog from "../common/Dialog.svelte";
+  import TextField from "../common/TextField.svelte";
+
   let {
     profileName,
     message,
@@ -28,51 +32,22 @@
   }
 </script>
 
-<form class="prompt" onsubmit={submit} aria-label={title}>
-  <h2>{title}</h2>
-  <p>Enter the {label.toLowerCase()} for <strong>{profileName}</strong>.</p>
-  {#if message}
-    <p class="message" role="alert">{message}</p>
-  {/if}
-  <label>
-    {label}
-    <input type="password" bind:value={secret} autocomplete="current-password" required />
-  </label>
-  <div class="actions">
-    <button type="button" onclick={oncancel}>Cancel</button>
-    <button type="submit" disabled={!secret}>Connect</button>
-  </div>
+<form onsubmit={submit} aria-label={title}>
+  <Dialog {title} {oncancel}>
+    <p>Enter the {label.toLowerCase()} for <strong>{profileName}</strong>.</p>
+    {#if message}
+      <p class="dialog__notice" role="alert">{message}</p>
+    {/if}
+    <TextField
+      {label}
+      bind:value={secret}
+      type="password"
+      autocomplete="current-password"
+      required
+    />
+    {#snippet footer()}
+      <Button variant="quiet" onclick={oncancel}>Cancel</Button>
+      <Button variant="primary" type="submit" disabled={!secret}>Connect</Button>
+    {/snippet}
+  </Dialog>
 </form>
-
-<style>
-  .prompt {
-    display: grid;
-    gap: 0.6rem;
-    min-width: 20rem;
-  }
-  h2 {
-    font-size: 1rem;
-    margin: 0;
-  }
-  p {
-    margin: 0;
-    font-size: 0.9rem;
-  }
-  .message {
-    color: #8a0000;
-  }
-  label {
-    display: grid;
-    gap: 0.25rem;
-    font-size: 0.85rem;
-  }
-  input {
-    padding: 0.35rem;
-    font: inherit;
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-  }
-</style>

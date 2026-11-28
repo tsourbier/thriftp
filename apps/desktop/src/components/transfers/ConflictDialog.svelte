@@ -1,6 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { ConflictPolicy } from "../../lib/ipc/types";
+  import Button from "../common/Button.svelte";
+  import Dialog from "../common/Dialog.svelte";
+  import TextField from "../common/TextField.svelte";
 
   let {
     destination,
@@ -13,7 +16,7 @@
   } = $props();
 
   let applyToAll = $state(false);
-  let rename = $state(untrack(() => renameCandidate(destination)));
+  let renamed = $state(untrack(() => renameCandidate(destination)));
 
   function renameCandidate(path: string) {
     const slash = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
@@ -26,73 +29,33 @@
   }
 </script>
 
-<div
-  class="conflict"
-  role="alertdialog"
-  aria-modal="true"
-  aria-label="File already exists"
->
-  <h2>File already exists</h2>
+<Dialog title="File already exists" role="alertdialog" wide {oncancel}>
   <p><code>{destination}</code> already exists at the destination.</p>
 
-  <label class="rename">
-    Rename to
-    <input bind:value={rename} aria-label="New name" />
-  </label>
+  <TextField label="Rename to" bind:value={renamed} monospace />
 
-  <label class="inline">
+  <label class="apply">
     <input type="checkbox" bind:checked={applyToAll} />
     Apply to all remaining conflicts
   </label>
 
-  <div class="actions">
-    <button type="button" onclick={oncancel}>Cancel</button>
-    <button type="button" onclick={() => onexisting("skip", applyToAll)}>Skip</button>
-    <button type="button" onclick={() => onexisting("rename", applyToAll, rename)}>
-      Rename
-    </button>
-    <button type="button" onclick={() => onexisting("overwrite", applyToAll)}>
+  {#snippet footer()}
+    <Button variant="quiet" onclick={oncancel}>Cancel</Button>
+    <Button onclick={() => onexisting("skip", applyToAll)}>Skip</Button>
+    <Button onclick={() => onexisting("rename", applyToAll, renamed)}>Rename</Button>
+    <Button variant="danger" onclick={() => onexisting("overwrite", applyToAll)}>
       Overwrite
-    </button>
-  </div>
-</div>
+    </Button>
+  {/snippet}
+</Dialog>
 
 <style>
-  .conflict {
-    display: grid;
-    gap: 0.6rem;
-    min-width: 24rem;
-  }
-  h2 {
-    font-size: 1rem;
-    margin: 0;
-  }
-  p {
-    margin: 0;
-    font-size: 0.9rem;
-  }
-  code {
-    word-break: break-all;
-  }
-  .rename {
-    display: grid;
-    gap: 0.25rem;
-    font-size: 0.85rem;
-  }
-  .inline {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.85rem;
-  }
-  input {
-    padding: 0.3rem;
-    font: inherit;
-  }
-  .actions {
+  .apply {
     display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 0.4rem;
+    align-items: center;
+    gap: var(--space-6);
+    margin-top: var(--space-12);
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
   }
 </style>

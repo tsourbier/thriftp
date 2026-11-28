@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import Kbd from "../common/Kbd.svelte";
   import {
     groupEntries,
     recentOrSuggested,
@@ -92,45 +93,51 @@
     use:focusTrap
     onkeydown={keydown}
   >
-    <input
-      bind:this={search}
-      bind:value={query}
-      oninput={() => (highlighted = 0)}
-      placeholder="Search servers, favorites, tabs, and actions"
-      aria-label="Search commands"
-      autocomplete="off"
-      spellcheck="false"
-    />
+    <div class="palette__field">
+      <input
+        bind:this={search}
+        bind:value={query}
+        oninput={() => (highlighted = 0)}
+        placeholder="Search servers, favorites, tabs, and actions"
+        aria-label="Search commands"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </div>
     {#if flat.length === 0}
-      <p class="empty">No matching commands. Keep typing or press Escape.</p>
+      <p class="palette__empty">No matching commands. Keep typing or press Escape.</p>
     {:else}
-      <div class="results">
+      <div class="palette__list">
         {#each groups as group (group.category)}
-          <div class="group">
-            <h3>{group.category}</h3>
-            {#each group.entries as entry (entry.id)}
-              {@const index = flat.indexOf(entry)}
-              <button
-                type="button"
-                class="result"
-                class:selected={index === highlighted}
-                class:disabled={!entry.enabled}
-                aria-disabled={!entry.enabled}
-                onmouseenter={() => (highlighted = index)}
-                onclick={() => run(entry)}
-              >
-                <span>{entry.label}</span>
-                {#if entry.subtitle}<span class="subtitle">{entry.subtitle}</span>{/if}
-                {#if !entry.enabled && entry.disabledReason}
-                  <span class="reason">{entry.disabledReason}</span>
-                {/if}
-              </button>
-            {/each}
-          </div>
+          <div class="palette__group" role="presentation">{group.category}</div>
+          {#each group.entries as entry (entry.id)}
+            {@const index = flat.indexOf(entry)}
+            <button
+              type="button"
+              class="palette__item"
+              class:is-hot={index === highlighted}
+              class:is-disabled={!entry.enabled}
+              aria-disabled={!entry.enabled}
+              onmouseenter={() => (highlighted = index)}
+              onclick={() => run(entry)}
+            >
+              <span class="palette__item-label">{entry.label}</span>
+              {#if entry.subtitle}
+                <span class="palette__item-sub">{entry.subtitle}</span>
+              {/if}
+              {#if !entry.enabled && entry.disabledReason}
+                <span class="palette__item-reason">{entry.disabledReason}</span>
+              {/if}
+            </button>
+          {/each}
         {/each}
       </div>
     {/if}
-    <footer>↑↓ navigate · Enter run · Esc close</footer>
+    <footer class="palette__hints">
+      <span class="hint"><Kbd shortcut={{ key: "ArrowDown" }} /> navigate</span>
+      <span class="hint"><Kbd shortcut={{ key: "Enter" }} /> run</span>
+      <span class="hint"><Kbd shortcut={{ key: "Escape" }} /> close</span>
+    </footer>
   </div>
 </div>
 
@@ -138,83 +145,121 @@
   .palette-backdrop {
     position: fixed;
     inset: 0;
-    display: grid;
-    place-items: start center;
-    padding-top: 12vh;
-    background: rgb(0 0 0 / 0.3);
-    z-index: 40;
+    z-index: var(--z-dialog);
+    background: var(--surface-scrim);
   }
   .palette {
-    width: min(42rem, calc(100vw - 2rem));
-    max-height: 70vh;
+    position: fixed;
+    z-index: calc(var(--z-dialog) + 2);
+    top: 12%;
+    left: 50%;
+    transform: translateX(-50%);
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.75rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md, 0.5rem);
-    box-shadow: var(--shadow-menu);
+    width: 560px;
+    max-width: calc(100vw - 32px);
+    overflow: hidden;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    background: var(--surface-overlay);
+    box-shadow: var(--shadow-dialog);
   }
-  input {
-    padding: 0.5rem;
+  .palette__field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    height: 44px;
+    padding: 0 var(--space-12);
+    border-bottom: 1px solid var(--border-default);
+  }
+  .palette__field input {
+    flex: 1 1 auto;
+    border: 0;
+    outline: 0;
+    background: none;
     font: inherit;
+    font-size: var(--text-md);
+    color: var(--text-primary);
   }
-  .results {
-    overflow: auto;
-    display: grid;
-    gap: 0.5rem;
+  .palette__field input::placeholder {
+    color: var(--text-tertiary);
   }
-  .group {
-    display: grid;
-    gap: 0.15rem;
+  .palette__list {
+    max-height: 340px;
+    overflow-y: auto;
+    padding: var(--space-4);
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
-  h3 {
-    margin: 0;
-    font-size: 0.7rem;
+  .palette__group {
+    padding: var(--space-6) var(--space-8) var(--space-2);
+    font-size: var(--text-2xs);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-wide);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-muted);
+    color: var(--text-tertiary);
   }
-  .result {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.1rem 0.5rem;
-    text-align: left;
-    padding: 0.4rem 0.5rem;
+  .palette__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    width: 100%;
+    height: 30px;
+    padding: 0 var(--space-8);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-primary);
     font: inherit;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm, 0.3rem);
-    cursor: pointer;
+    font-size: var(--text-sm);
+    text-align: left;
   }
-  .result.selected {
-    background: var(--surface-muted);
-    border-color: var(--border);
+  .palette__item-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .result.disabled {
-    color: var(--text-muted);
-    cursor: not-allowed;
+  .palette__item-sub {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    color: var(--text-tertiary);
+    white-space: nowrap;
   }
-  .subtitle,
-  .reason {
-    font-size: 0.72rem;
-    color: var(--text-muted);
-  }
-  .reason {
-    grid-column: 1 / -1;
+  .palette__item-reason {
+    font-size: var(--text-2xs);
     color: var(--warning-text);
+    white-space: nowrap;
   }
-  .empty {
-    margin: 0;
-    padding: 0.5rem;
-    font-size: 0.85rem;
-    color: var(--text-muted);
+  .palette__item.is-hot {
+    background: var(--accent-soft);
+    color: var(--accent-text);
   }
-  footer {
-    font-size: 0.7rem;
-    color: var(--text-muted);
-    border-top: 1px solid var(--border);
-    padding-top: 0.35rem;
+  .palette__item.is-hot .palette__item-sub,
+  .palette__item.is-hot .palette__item-reason {
+    color: var(--accent-text);
+  }
+  .palette__item.is-disabled {
+    color: var(--text-tertiary);
+  }
+  .palette__empty {
+    padding: var(--space-24);
+    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--text-tertiary);
+  }
+  .palette__hints {
+    display: flex;
+    gap: var(--space-12);
+    padding: var(--space-8) var(--space-12);
+    border-top: 1px solid var(--border-default);
+  }
+  .hint {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    font-size: var(--text-2xs);
+    color: var(--text-tertiary);
   }
 </style>

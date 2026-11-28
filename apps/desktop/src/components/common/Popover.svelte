@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { dismissOnOutside } from "../../lib/accessibility/dismiss";
 
   let {
     label,
@@ -27,25 +28,7 @@
     if (!open) {
       return;
     }
-    const dismiss = (event: PointerEvent) => {
-      if (anchor?.contains(event.target as Node)) {
-        return;
-      }
-      close();
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") {
-        return;
-      }
-      event.stopPropagation();
-      close();
-    };
-    window.addEventListener("pointerdown", dismiss);
-    window.addEventListener("keydown", escape);
-    return () => {
-      window.removeEventListener("pointerdown", dismiss);
-      window.removeEventListener("keydown", escape);
-    };
+    return dismissOnOutside(anchor, close);
   });
 </script>
 
