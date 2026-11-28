@@ -54,6 +54,8 @@
     revokeClient
   } from "./lib/automation/stores";
   import { focusTrap } from "./lib/accessibility/focus";
+  import { matchKeymap } from "./lib/keyboard/keymap";
+  import { detectPlatform } from "./lib/platform/glyphs";
   import { applyTheme } from "./lib/theme/apply";
   import { IpcError, ipc } from "./lib/ipc/client";
   import {
@@ -172,6 +174,28 @@
   let automationOpen = $state(false);
   let layoutSaveTimer: ReturnType<typeof setTimeout> | null = null;
   let refreshTick = $state(0);
+
+  /** The shortcut platform for the whole shell, shared with the pane engine. */
+  const platform = detectPlatform();
+
+  /** True while an overlay owns focus, which gates the command palette. */
+  const overlayOpen = $derived.by(
+    () =>
+      Boolean(editor) ||
+      Boolean(credentialRequest) ||
+      Boolean(securityProfile) ||
+      Boolean(securityFavorite) ||
+      Boolean(inspector) ||
+      Boolean(serverFavoriteEditor) ||
+      Boolean(serverFavoriteDraft) ||
+      Boolean(credentialImpactRequest) ||
+      Boolean(deleteCredentialRequest) ||
+      Boolean(serverCredentialRequest) ||
+      Boolean(preview) ||
+      Boolean(quitPrompt) ||
+      preferencesOpen ||
+      automationOpen
+  );
 
   onMount(() => {
     void resolveHome();
@@ -553,31 +577,43 @@
   }
 
   function handleGlobalKeydown(event: KeyboardEvent) {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-      const modalOpen =
-        Boolean(editor) ||
-        Boolean(credentialRequest) ||
-        Boolean(securityProfile) ||
-        Boolean(securityFavorite) ||
-        Boolean(inspector) ||
-        Boolean(serverFavoriteEditor) ||
-        Boolean(serverFavoriteDraft) ||
-        Boolean(credentialImpactRequest) ||
-        Boolean(deleteCredentialRequest) ||
-        Boolean(serverCredentialRequest) ||
-        Boolean(preview) ||
-        Boolean(quitPrompt) ||
-        preferencesOpen ||
-        automationOpen;
-      if (modalOpen) {
-        return;
+    const intent = matchKeymap(event, "app", platform);
+    if (!intent) {
+      if (event.key === "Escape" && paletteOpen) {
+        paletteOpen = false;
       }
-      event.preventDefault();
-      paletteOpen = true;
       return;
     }
-    if (event.key === "Escape" && paletteOpen) {
-      paletteOpen = false;
+    switch (intent) {
+      case "palette":
+        if (overlayOpen) {
+          return;
+        }
+        event.preventDefault();
+        paletteOpen = true;
+        return;
+      case "toggle-dock":
+        event.preventDefault();
+        dockOpen = !dockOpen;
+        return;
+      case "link-panes":
+        if (!selectedConnection) {
+          return;
+        }
+        event.preventDefault();
+        linkPanes = !linkPanes;
+        return;
+      case "toggle-hidden":
+        event.preventDefault();
+        panes.toggleHidden();
+        toggleHiddenForActiveTab();
+        return;
+      case "refresh-panes":
+        event.preventDefault();
+        refreshTick += 1;
+        return;
+      default:
+        return;
     }
   }
 
@@ -1193,6 +1229,7 @@
     defaultFilter: activeTab?.viewSettings.filter ?? "",
     refreshSignal: refreshTick,
     splitRatio: workspaceLayout.splitRatio,
+    platform,
     onpreview: openPreview,
     oninspect: (entry, source) => (inspector = { source, path: entry.path }),
     ontransferstarted: refreshTransfers,

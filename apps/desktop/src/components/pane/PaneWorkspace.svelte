@@ -105,7 +105,11 @@
     ondelete={() => void engine.deleteSelected(engine.activeState)}
     onlink={() => onlink?.()}
     onfilter={(value) => (engine.activeState.filter = value)}
-    onshowhidden={(value) => (engine.activeState.showHidden = value)}
+    onshowhidden={(value) => {
+      engine.local.showHidden = value;
+      engine.remote.showHidden = value;
+    }}
+    filterFocus={engine.filterFocusTick}
     {dockOpen}
     {dockCount}
     ondock={() => ondock?.()}

@@ -141,75 +141,133 @@ describe("DirectoryList", () => {
 
 describe("browser keyboard navigation", () => {
   const entries = [entry("a.txt", 1), entry("b.txt", 2)];
-  const base = {
-    entries,
-    selectedPath: "/tmp/a.txt",
-    onselect: vi.fn(),
-    onopen: vi.fn(),
-    onup: vi.fn(),
-    onrefresh: vi.fn(),
-    ontoggleHidden: vi.fn(),
-    onsort: vi.fn(),
-    ondelete: vi.fn()
-  };
 
-  it("moves selection and opens entries", () => {
-    expect(
-      handleBrowserKey(new KeyboardEvent("keydown", { key: "ArrowDown" }), base)
-    ).toBe(true);
-    expect(base.onselect).toHaveBeenCalledWith(entries[1], {
+  function actions(overrides: Record<string, unknown> = {}) {
+    return {
+      entries,
+      selectedPath: "/tmp/a.txt",
+      platform: "other" as const,
+      onselect: vi.fn(),
+      onopen: vi.fn(),
+      onup: vi.fn(),
+      onback: vi.fn(),
+      onforward: vi.fn(),
+      ondelete: vi.fn(),
+      onrename: vi.fn(),
+      onselectall: vi.fn(),
+      onquicklook: vi.fn(),
+      onupload: vi.fn(),
+      ondownload: vi.fn(),
+      onfilter: vi.fn(),
+      ...overrides
+    };
+  }
+
+  const key = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
+
+  it("moves the cursor and opens the selection", () => {
+    const a = actions();
+    expect(handleBrowserKey(key({ key: "ArrowDown" }), a)).toBe(true);
+    expect(a.onselect).toHaveBeenCalledWith(entries[1], {
       shift: false,
       toggle: false
     });
 
-    expect(handleBrowserKey(new KeyboardEvent("keydown", { key: "Enter" }), base)).toBe(
-      true
-    );
-    expect(base.onopen).toHaveBeenCalledWith(entries[0]);
+    expect(handleBrowserKey(key({ key: "Enter" }), a)).toBe(true);
+    expect(a.onopen).toHaveBeenCalledWith(entries[0]);
   });
 
-  it("reports Shift and Cmd/Ctrl modifiers for keyboard selection", () => {
-    const actions = { ...base, onselect: vi.fn() };
-
-    handleBrowserKey(
-      new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true }),
-      actions
-    );
-    expect(actions.onselect).toHaveBeenLastCalledWith(entries[1], {
+  it("extends the selection with Shift and ignores stale Ctrl selection", () => {
+    const a = actions();
+    handleBrowserKey(key({ key: "ArrowDown", shiftKey: true }), a);
+    expect(a.onselect).toHaveBeenLastCalledWith(entries[1], {
       shift: true,
       toggle: false
     });
 
-    handleBrowserKey(
-      new KeyboardEvent("keydown", { key: "ArrowUp", ctrlKey: true }),
-      actions
-    );
-    expect(actions.onselect).toHaveBeenLastCalledWith(entries[0], {
+    const b = actions();
+    expect(handleBrowserKey(key({ key: "ArrowDown", ctrlKey: true }), b)).toBe(false);
+    expect(b.onselect).not.toHaveBeenCalled();
+  });
+
+  it("jumps with Home and End", () => {
+    const first = actions({ selectedPath: "/tmp/b.txt" });
+    handleBrowserKey(key({ key: "Home" }), first);
+    expect(first.onselect).toHaveBeenLastCalledWith(entries[0], {
       shift: false,
-      toggle: true
+      toggle: false
+    });
+
+    const last = actions();
+    handleBrowserKey(key({ key: "End" }), last);
+    expect(last.onselect).toHaveBeenLastCalledWith(entries[1], {
+      shift: false,
+      toggle: false
     });
   });
 
-  it("handles navigation, refresh, hidden toggle, and delete", () => {
-    expect(
-      handleBrowserKey(new KeyboardEvent("keydown", { key: "Backspace" }), base)
-    ).toBe(true);
-    expect(base.onup).toHaveBeenCalled();
+  it("pages by ten rows", () => {
+    const rows = Array.from({ length: 25 }, (_, index) => entry(`f${index}.txt`, index));
+    const a = actions({ entries: rows, selectedPath: "/tmp/f0.txt" });
+    handleBrowserKey(key({ key: "PageDown" }), a);
+    expect(a.onselect).toHaveBeenLastCalledWith(rows[10], {
+      shift: false,
+      toggle: false
+    });
+    handleBrowserKey(key({ key: "PageUp", shiftKey: true }), a);
+    expect(a.onselect).toHaveBeenLastCalledWith(rows[0], {
+      shift: true,
+      toggle: false
+    });
+  });
 
-    expect(handleBrowserKey(new KeyboardEvent("keydown", { key: "F5" }), base)).toBe(
-      true
-    );
-    expect(base.onrefresh).toHaveBeenCalled();
+  it("selects all, quick looks, renames, and deletes", () => {
+    const a = actions();
+    expect(handleBrowserKey(key({ key: "a", ctrlKey: true }), a)).toBe(true);
+    expect(a.onselectall).toHaveBeenCalled();
 
-    expect(
-      handleBrowserKey(new KeyboardEvent("keydown", { key: "h", ctrlKey: true }), base)
-    ).toBe(true);
-    expect(base.ontoggleHidden).toHaveBeenCalled();
+    expect(handleBrowserKey(key({ key: " " }), a)).toBe(true);
+    expect(a.onquicklook).toHaveBeenCalledWith(entries[0]);
 
-    expect(handleBrowserKey(new KeyboardEvent("keydown", { key: "Delete" }), base)).toBe(
-      true
-    );
-    expect(base.ondelete).toHaveBeenCalledWith(entries[0]);
+    expect(handleBrowserKey(key({ key: "F2" }), a)).toBe(true);
+    expect(a.onrename).toHaveBeenCalledWith(entries[0]);
+
+    expect(handleBrowserKey(key({ key: "Delete" }), a)).toBe(true);
+    expect(a.ondelete).toHaveBeenCalledWith(entries[0]);
+  });
+
+  it("transfers, filters, and walks history", () => {
+    const a = actions();
+    expect(handleBrowserKey(key({ key: "u", ctrlKey: true }), a)).toBe(true);
+    expect(a.onupload).toHaveBeenCalled();
+
+    expect(handleBrowserKey(key({ key: "d", ctrlKey: true }), a)).toBe(true);
+    expect(a.ondownload).toHaveBeenCalled();
+
+    expect(handleBrowserKey(key({ key: "f", ctrlKey: true }), a)).toBe(true);
+    expect(a.onfilter).toHaveBeenCalled();
+
+    expect(handleBrowserKey(key({ key: "ArrowLeft", altKey: true }), a)).toBe(true);
+    expect(a.onback).toHaveBeenCalled();
+
+    expect(handleBrowserKey(key({ key: "ArrowRight", altKey: true }), a)).toBe(true);
+    expect(a.onforward).toHaveBeenCalled();
+  });
+
+  it("goes up with Cmd/Ctrl+Up and with Backspace", () => {
+    const a = actions();
+    expect(handleBrowserKey(key({ key: "ArrowUp", ctrlKey: true }), a)).toBe(true);
+    expect(a.onup).toHaveBeenCalledTimes(1);
+
+    expect(handleBrowserKey(key({ key: "Backspace" }), a)).toBe(true);
+    expect(a.onup).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves app-scope shortcuts to the shell", () => {
+    const a = actions();
+    expect(handleBrowserKey(key({ key: "F5" }), a)).toBe(false);
+    expect(handleBrowserKey(key({ key: "h", ctrlKey: true }), a)).toBe(false);
+    expect(handleBrowserKey(key({ key: "k", ctrlKey: true }), a)).toBe(false);
   });
 });
 

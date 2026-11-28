@@ -3,8 +3,9 @@ import { IpcError, ipc } from "../ipc/client";
 import { activePanel } from "../ipc/stores";
 import { openListing, releaseListing } from "./listings";
 import { applyRelativeNavigation, relativeNavigation } from "./linked-navigation";
-import { applySelection, pruneSelection } from "./selection";
+import { applySelection, pruneSelection, selectAll } from "./selection";
 import { handleBrowserKey } from "../keyboard/browser";
+import type { Platform } from "../platform/glyphs";
 import { visibleEntries } from "./view";
 import type {
   BrowserSource,
@@ -58,6 +59,8 @@ export type PaneEngineOptions = {
   defaultFilter: string;
   refreshSignal: number;
   splitRatio: number;
+  /** Shortcut platform, so the pane keymap matches the same table as the shell. */
+  platform?: Platform;
   onpreview?: (entry: FileEntryView, source: BrowserSource) => void;
   oninspect?: (entry: FileEntryView, source: BrowserSource) => void;
   ontransferstarted?: () => void;
@@ -134,6 +137,8 @@ export function createPaneEngine(readOptions: () => PaneEngineOptions) {
   } | null>(null);
   let notice = $state<string | null>(null);
   let splitRatio = $state(initialOptions.splitRatio);
+  /** Bumped when the toolbar's filter field should take focus (Cmd/Ctrl+F). */
+  let filterFocusTick = $state(0);
 
   const activeState = $derived(active === "local" ? local : remote);
   const localEntries = $derived(visibleEntries(local.entries, local));
@@ -380,6 +385,13 @@ export function createPaneEngine(readOptions: () => PaneEngineOptions) {
     conflict = null;
   }
 
+  function inspectEntry(state: PaneState, entry: FileEntryView) {
+    state.selectedPath = entry.path;
+    state.selectedPaths = [entry.path];
+    state.selectionAnchor = entry.path;
+    opts().oninspect?.(entry, state.source);
+  }
+
   function inspectSelected(state: PaneState) {
     const entry = state.entries.find(
       (candidate) => candidate.path === state.selectedPath
@@ -387,6 +399,10 @@ export function createPaneEngine(readOptions: () => PaneEngineOptions) {
     if (entry) {
       opts().oninspect?.(entry, state.source);
     }
+  }
+
+  function requestFilterFocus() {
+    filterFocusTick += 1;
   }
 
   function selectedEntries(state: PaneState) {
@@ -614,14 +630,13 @@ export function createPaneEngine(readOptions: () => PaneEngineOptions) {
     const handled = handleBrowserKey(event, {
       entries,
       selectedPath: state.selectedPath,
+      platform: opts().platform,
       onselect: (entry, modifiers) => selectEntry(state, entry, modifiers),
+      onselectall: () => selectAllEntries(state),
       onopen: (entry) => openEntry(state, entry),
       onup: () => up(state),
       onback: () => back(state),
       onforward: () => forward(state),
-      onrefresh: () => void load(state),
-      ontoggleHidden: () => (state.showHidden = !state.showHidden),
-      onsort: (key) => changeSort(state, key),
       ondelete: (entry) => {
         state.selectedPath = entry.path;
         void deleteSelected(state);
@@ -631,14 +646,34 @@ export function createPaneEngine(readOptions: () => PaneEngineOptions) {
         renameSelected(state);
       },
       onnewfolder: () => newFolder(state),
-      oninspect: (entry) => {
-        state.selectedPath = entry.path;
-        inspectSelected(state);
-      }
+      oninspect: (entry) => inspectEntry(state, entry),
+      onquicklook: (entry) => inspectEntry(state, entry),
+      onupload: () => void uploadSelected(),
+      ondownload: () => void downloadSelected(),
+      onfilter: () => requestFilterFocus()
     });
     if (handled) {
       event.preventDefault();
     }
+  }
+
+  /** Selects every visible entry in a pane (Cmd/Ctrl+A). */
+  function selectAllEntries(state: PaneState) {
+    const selection = selectAll(visibleEntries(state.entries, state), {
+      selectedPaths: state.selectedPaths,
+      anchorPath: state.selectionAnchor,
+      activePath: state.selectedPath
+    });
+    state.selectedPaths = selection.selectedPaths;
+    state.selectionAnchor = selection.anchorPath;
+    state.selectedPath = selection.activePath;
+    opts().onselectionchange?.(state.source, state.selectedPaths);
+  }
+
+  /** Flips hidden-file visibility in both panes, as the design table specifies. */
+  function toggleHidden() {
+    local.showHidden = !local.showHidden;
+    remote.showHidden = !remote.showHidden;
   }
 
   let connectionApplied = false;
@@ -852,6 +887,9 @@ export function createPaneEngine(readOptions: () => PaneEngineOptions) {
     get splitRatio() {
       return splitRatio;
     },
+    get filterFocusTick() {
+      return filterFocusTick;
+    },
     activate(source: BrowserSource) {
       active = source;
     },
@@ -877,6 +915,8 @@ export function createPaneEngine(readOptions: () => PaneEngineOptions) {
     downloadSelected,
     dropOn,
     selectEntry,
+    selectAllEntries,
+    toggleHidden,
     changeSort,
     keydown,
     resolveConflict,
