@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-os="mac">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Thriftp — main window prototype</title>
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="prototype.css" />
+  </head>
+  <body>
+    <!-- Icon sprite: 24×24 stroke icons on currentColor -->
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="i-folder" viewBox="0 0 24 24">
+          <path d="M3 6.5h5.4l1.9 2.2H21v10a1.3 1.3 0 0 1-1.3 1.3H4.3A1.3 1.3 0 0 1 3 18.7z" />
+        </symbol>
+        <symbol id="i-file" viewBox="0 0 24 24">
+          <path d="M6.5 3.5h7l4 4v13h-11z" />
+          <path d="M13.5 3.5v4h4" />
+        </symbol>
+        <symbol id="i-file-text" viewBox="0 0 24 24">
+          <path d="M6.5 3.5h7l4 4v13h-11z" />
+          <path d="M13.5 3.5v4h4" />
+          <path d="M9.5 12.5h5M9.5 16h5" />
+        </symbol>
+        <symbol id="i-file-code" viewBox="0 0 24 24">
+          <path d="M6.5 3.5h7l4 4v13h-11z" />
+          <path d="M13.5 3.5v4h4" />
+          <path d="M10 13l-2 2.2 2 2.2M14.2 13l2 2.2-2 2.2" />
+        </symbol>
+        <symbol id="i-file-archive" viewBox="0 0 24 24">
+          <path d="M12 3.5l7.5 4.2v8.6L12 20.5 4.5 16.3V7.7z" />
+          <path d="M4.5 7.7L12 12l7.5-4.3M12 12v8.5" />
+        </symbol>
+        <symbol id="i-file-image" viewBox="0 0 24 24">
+          <path d="M6.5 3.5h7l4 4v13h-11z" />
+          <path d="M13.5 3.5v4h4" />
+          <path d="M9 17l2.2-2.6 1.6 1.8 1.2-1.2 1.6 2" />
+        </symbol>
+        <symbol id="i-chevron-right" viewBox="0 0 24 24">
+          <path d="M10 6l6 6-6 6" />
+        </symbol>
+        <symbol id="i-chevron-down" viewBox="0 0 24 24">
+          <path d="M6 10l6 6 6-6" />
+        </symbol>
+        <symbol id="i-chevron-up" viewBox="0 0 24 24">
+          <path d="M6 14l6-6 6 6" />
+        </symbol>
+        <symbol id="i-arrow-up" viewBox="0 0 24 24">
+          <path d="M12 19.5V5M6 11l6-6 6 6" />
+        </symbol>
+        <symbol id="i-arrow-down" viewBox="0 0 24 24">
+          <path d="M12 4.5V19M6 13l6 6 6-6" />
+        </symbol>
+        <symbol id="i-folder-plus" viewBox="0 0 24 24">
+          <path d="M3 6.5h5.4l1.9 2.2H21v10a1.3 1.3 0 0 1-1.3 1.3H4.3A1.3 1.3 0 0 1 3 18.7z" />
+          <path d="M12 12.6v4M10 14.6h4" />
+        </symbol>
+        <symbol id="i-pencil" viewBox="0 0 24 24">
+          <path d="M4 20l.9-3.7L16 5.2l3 3L7.7 19.4z" />
+          <path d="M14.2 7l3 3" />
+        </symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24">
+          <path d="M4.5 7h15M9.5 7V4.8h5V7M6.8 7l.9 12.2h8.6L17.2 7" />
+          <path d="M10.5 10.5v5.5M13.5 10.5v5.5" />
+        </symbol>
+        <symbol id="i-search" viewBox="0 0 24 24">
+          <path d="M10.6 4a6.6 6.6 0 1 1 0 13.2 6.6 6.6 0 0 1 0-13.2z" />
+          <path d="M15.4 15.4L20 20" />
+        </symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24">
+          <path d="M2.5 12S6 6.2 12 6.2 21.5 12 21.5 12 18 17.8 12 17.8 2.5 12 2.5 12z" />
+          <path d="M12 9.6a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8z" />
+        </symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24">
+          <path d="M4 5l16 14" />
+          <path d="M9.5 6.8A9.7 9.7 0 0 1 12 6.2c6 0 9.5 5.8 9.5 5.8a16 16 0 0 1-2.6 3.3" />
+          <path d="M6.4 8.5A15.8 15.8 0 0 0 2.5 12S6 17.8 12 17.8c1 0 1.9-.2 2.7-.5" />
+        </symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24">
+          <path d="M4.2 12a7.8 7.8 0 0 1 13.4-5.5M19.8 12a7.8 7.8 0 0 1-13.4 5.5" />
+          <path d="M17.8 3v4h-4M6.2 21v-4h4" />
+        </symbol>
+        <symbol id="i-link" viewBox="0 0 24 24">
+          <path d="M10.2 13.4a4 4 0 0 0 5.6 0l2.3-2.3a4 4 0 1 0-5.6-5.6l-1.3 1.3" />
+          <path d="M13.8 10.6a4 4 0 0 0-5.6 0l-2.3 2.3a4 4 0 1 0 5.6 5.6l1.3-1.3" />
+        </symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24">
+          <path d="M9.5 5v14M14.5 5v14" />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24">
+          <path d="M8 5.5l10 6.5-10 6.5z" />
+        </symbol>
+        <symbol id="i-x" viewBox="0 0 24 24">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24">
+          <path d="M5 13l4.6 4.6L19 7" />
+        </symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24">
+          <path d="M12 4.2l8.8 15.6H3.2z" />
+          <path d="M12 10v4.2M12 17.2v.1" />
+        </symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24">
+          <path d="M12 3l7 2.8v5.6c0 4.4-2.9 7.5-7 9.2-4.1-1.7-7-4.8-7-9.2V5.8z" />
+          <path d="M9 11.8l2.2 2.2 4-4" />
+        </symbol>
+        <symbol id="i-server" viewBox="0 0 24 24">
+          <path d="M4 4.8h16v5.4H4zM4 13.8h16v5.4H4z" />
+          <path d="M7.6 7.5h.1M7.6 16.5h.1" />
+        </symbol>
+        <symbol id="i-home" viewBox="0 0 24 24">
+          <path d="M4 11.2L12 4.2l8 7" />
+          <path d="M6.2 9.6V20h11.6V9.6" />
+        </symbol>
+        <symbol id="i-desktop" viewBox="0 0 24 24">
+          <path d="M3 5.2h18v10.6H3zM9 20h6M12 15.8V20" />
+        </symbol>
+        <symbol id="i-download" viewBox="0 0 24 24">
+          <path d="M4 16.5v3h16v-3" />
+          <path d="M12 4.2v9M8 9.4l4 4 4-4" />
+        </symbol>
+        <symbol id="i-document" viewBox="0 0 24 24">
+          <path d="M6.5 3.5h7l4 4v13h-11z" />
+          <path d="M13.5 3.5v4h4M9.5 12.5h5" />
+        </symbol>
+        <symbol id="i-hard-drive" viewBox="0 0 24 24">
+          <path d="M3 12.4h18M5.4 12.4l1.9-6.2h9.4l1.9 6.2v4.6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+          <path d="M7 15h.1M10 15h.1" />
+        </symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24">
+          <path d="M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z" />
+          <path d="M12 8v4.6l3.1 1.9" />
+        </symbol>
+        <symbol id="i-star" viewBox="0 0 24 24">
+          <path d="M12 4l2.3 4.9 5.4.7-3.9 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-3.9-3.8 5.4-.7z" />
+        </symbol>
+        <symbol id="i-more" viewBox="0 0 24 24">
+          <path d="M6 12h.01M12 12h.01M18 12h.01" />
+        </symbol>
+        <symbol id="i-sidebar" viewBox="0 0 24 24">
+          <path d="M3.2 4.8h17.6v14.4H3.2zM9.4 4.8v14.4" />
+        </symbol>
+        <symbol id="i-command" viewBox="0 0 24 24">
+          <path d="M8.6 4.5a2.1 2.1 0 1 1 2.1 2.1v10.8a2.1 2.1 0 1 1-2.1-2.1h6.8a2.1 2.1 0 1 1 2.1 2.1V6.6a2.1 2.1 0 1 1-2.1 2.1z" />
+        </symbol>
+        <symbol id="i-up-level" viewBox="0 0 24 24">
+          <path d="M5 5.5h14" />
+          <path d="M12 19.5V8.6M7.4 13.2L12 8.6l4.6 4.6" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <div class="desk">
+      <div class="window" role="application" aria-label="Thriftp main window">
+        <!-- Title bar + toolbar ------------------------------------------- -->
+        <header class="chrome">
+          <div class="titlebar">
+            <div class="titlebar__lead">
+              <div class="traffic" aria-hidden="true">
+                <span class="traffic__dot traffic__dot--close"></span>
+                <span class="traffic__dot traffic__dot--min"></span>
+                <span class="traffic__dot traffic__dot--zoom"></span>
+              </div>
+              <span class="wordmark">Thriftp</span>
+            </div>
+            <div class="titlebar__center">
+              <span class="status-dot" data-role="titlebar-dot" aria-hidden="true"></span>
+              <span class="titlebar__title" data-role="window-title">No connection</span>
+              <span class="proto proto--sftp" data-role="window-proto" hidden>SFTP</span>
+            </div>
+            <div class="titlebar__trail">
+              <button
+                class="icon-btn icon-btn--sm"
+                type="button"
+                data-act="palette"
+                title="Command palette"
+                data-kbd="⌘K"
+              >
+                <svg class="ico"><use href="#i-command" /></svg>
+              </button>
+              <div class="caption" aria-hidden="true">
+                <span class="caption__btn"><svg class="ico"><path d="M6 12h12" /></svg></span>
+                <span class="caption__btn"
+                  ><svg class="ico"><path d="M5.5 5.5h13v13h-13z" /></svg
+                ></span>
+                <span class="caption__btn caption__btn--close"
+                  ><svg class="ico"><use href="#i-x" /></svg
+                ></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="toolbar__group">
+              <button class="tb" type="button" data-act="upload" data-kbd="⌘U">
+                <svg class="ico"><use href="#i-arrow-up" /></svg>
+                <span>Upload</span>
+              </button>
+              <button class="tb" type="button" data-act="download" data-kbd="⌘D">
+                <svg class="ico"><use href="#i-arrow-down" /></svg>
+                <span>Download</span>
+              </button>
+            </div>
+            <div class="tb-sep" role="separator"></div>
+            <div class="toolbar__group">
+              <button
+                class="tb tb--icon"
+                type="button"
+                data-act="new-folder"
+                title="New folder"
+                data-kbd="⇧⌘N"
+              >
+                <svg class="ico"><use href="#i-folder-plus" /></svg>
+              </button>
+              <button
+                class="tb tb--icon"
+                type="button"
+                data-act="rename"
+                title="Rename"
+                data-kbd="F2"
+              >
+                <svg class="ico"><use href="#i-pencil" /></svg>
+              </button>
+              <button
+                class="tb tb--icon"
+                type="button"
+                data-act="delete"
+                title="Delete"
+                data-kbd="⌫"
+              >
+                <svg class="ico"><use href="#i-trash" /></svg>
+              </button>
+            </div>
+            <div class="toolbar__spacer"></div>
+            <label class="field field--search">
+              <svg class="ico ico--muted"><use href="#i-search" /></svg>
+              <input
+                type="text"
+                data-role="filter"
+                placeholder="Filter Local"
+                aria-label="Filter the active pane"
+                spellcheck="false"
+              />
+              <kbd class="kbd kbd--inline">⌘F</kbd>
+            </label>
+            <div class="toolbar__group">
+              <button
+                class="tb tb--icon is-on"
+                type="button"
+                data-act="toggle-link"
+                aria-pressed="true"
+                title="Link panes — mirror navigation"
+                data-kbd="⇧⌘L"
+              >
+                <svg class="ico"><use href="#i-link" /></svg>
+              </button>
+              <button
+                class="tb tb--icon is-on"
+                type="button"
+                data-act="toggle-hidden"
+                aria-pressed="false"
+                title="Show hidden files"
+                data-kbd="⇧⌘H"
+              >
+                <svg class="ico"><use href="#i-eye" /></svg>
+              </button>
+              <button
+                class="tb tb--icon"
+                type="button"
+                data-act="toggle-queue"
+                aria-pressed="false"
+                title="Transfer queue"
+                data-kbd="⌘J"
+              >
+                <svg class="ico"><use href="#i-arrow-down" /></svg>
+                <span class="badge badge--count" data-role="dock-badge">3</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Body ---------------------------------------------------------- -->
+        <div class="workspace">
+          <main class="panes" id="panes">
+            <!-- Local pane ------------------------------------------------- -->
+            <section class="pane is-active" id="pane-local" data-pane="local" aria-label="Local files">
+              <div class="pane__head">
+                <div class="pane__ident">
+                  <span class="pane__tag">Local</span>
+                  <svg class="ico ico--muted"><use href="#i-hard-drive" /></svg>
+                  <span class="pane__title">Macintosh HD</span>
+                  <span class="pane__count" data-role="local-count">25 items</span>
+                  <div class="pane__actions">
+                    <span class="pane__link" data-role="pane-link" hidden>
+                      <svg class="ico"><use href="#i-link" /></svg>
+                      Linked
+                    </span>
+                    <button
+                      class="icon-btn icon-btn--sm"
+                      type="button"
+                      data-act="local-places"
+                      title="Places"
+                      aria-haspopup="menu"
+                    >
+                      <svg class="ico"><use href="#i-more" /></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="pane__path">
+                  <button
+                    class="icon-btn icon-btn--sm"
+                    type="button"
+                    data-act="up"
+                    title="Enclosing folder"
+                    data-kbd="⌘↑"
+                  >
+                    <svg class="ico"><use href="#i-up-level" /></svg>
+                  </button>
+                  <nav class="crumbs" data-role="local-crumbs" aria-label="Local path"></nav>
+                  <button
+                    class="icon-btn icon-btn--sm"
+                    type="button"
+                    data-act="refresh"
+                    title="Refresh"
+                    data-kbd="F5"
+                  >
+                    <svg class="ico"><use href="#i-refresh" /></svg>
+                  </button>
+                  <button
+                    class="icon-btn icon-btn--sm"
+                    type="button"
+                    data-act="local-places"
+                    title="Places"
+                    aria-haspopup="menu"
+                  >
+                    <svg class="ico"><use href="#i-more" /></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="pane__columns" data-role="local-columns"></div>
+              <div
+                class="pane__list"
+                data-role="local-list"
+                role="listbox"
+                aria-multiselectable="true"
+                tabindex="0"
+                aria-label="Local files"
+              ></div>
+              <div class="pane__foot">
+                <span data-role="local-status">—</span>
+                <span class="pane__foot-meta">Available 121.4 GB</span>
+              </div>
+              <div class="pane__drop" data-role="local-drop" aria-hidden="true" hidden></div>
+            </section>
+
+            <div class="splitter" data-role="splitter" tabindex="0" aria-label="Resize panes"></div>
+
+            <!-- Remote pane ------------------------------------------------ -->
+            <section
+              class="pane is-idle"
+              id="pane-remote"
+              data-pane="remote"
+              aria-label="Remote files"
+            >
+              <div class="pane__head">
+                <div class="pane__ident">
+                  <span class="pane__tag">Remote</span>
+                  <span class="pane__idle mono" data-role="remote-idle">Not connected</span>
+                  <span class="pane__session mono" data-role="remote-session"
+                    >deploy@staging.thriftp.dev:22</span
+                  >
+                  <span class="proto proto--sftp" data-role="remote-proto">SFTP</span>
+                  <span class="sec-chip" data-role="remote-security">
+                    <svg class="ico"><use href="#i-shield" /></svg>
+                    Host key verified
+                  </span>
+                  <div class="pane__actions">
+                    <span class="pane__link" data-role="pane-link" hidden>
+                      <svg class="ico"><use href="#i-link" /></svg>
+                      Linked
+                    </span>
+                    <button class="btn btn--quiet btn--sm" type="button" data-act="disconnect">
+                      Disconnect
+                    </button>
+                  </div>
+                </div>
+                <div class="pane__path">
+                  <button
+                    class="icon-btn icon-btn--sm"
+                    type="button"
+                    data-act="up"
+                    title="Enclosing folder"
+                  >
+                    <svg class="ico"><use href="#i-up-level" /></svg>
+                  </button>
+                  <nav class="crumbs" data-role="remote-crumbs" aria-label="Remote path"></nav>
+                  <button class="icon-btn icon-btn--sm" type="button" data-act="refresh" title="Refresh">
+                    <svg class="ico"><use href="#i-refresh" /></svg>
+                  </button>
+                  <button
+                    class="icon-btn icon-btn--sm"
+                    type="button"
+                    data-act="remote-more"
+                    title="More actions"
+                    aria-haspopup="menu"
+                  >
+                    <svg class="ico"><use href="#i-more" /></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="pane__banner" data-role="remote-banner" hidden>
+                <svg class="ico"><use href="#i-alert" /></svg>
+                <span class="pane__banner-text">
+                  <strong>Unencrypted FTP.</strong>
+                  Credentials and file contents cross the network in plain text.
+                </span>
+                <button class="btn btn--quiet btn--sm" type="button">Use FTPS instead</button>
+              </div>
+              <div class="pane__columns" data-role="remote-columns"></div>
+              <div
+                class="pane__list"
+                data-role="remote-list"
+                role="listbox"
+                aria-multiselectable="true"
+                tabindex="0"
+                aria-label="Remote files"
+              ></div>
+              <div class="pane__foot">
+                <span data-role="remote-status">—</span>
+                <span class="pane__foot-meta" data-role="remote-capacity">1.9 TB free</span>
+              </div>
+
+              <!-- Disconnected state: the pane hosts the connection chooser. -->
+              <div class="connect" data-role="remote-connect">
+                <div class="connect__panel">
+                  <h2 class="connect__title">Connect to a server</h2>
+                  <p class="connect__sub">
+                    Pick a saved host or add a new one. Credentials are read from the system
+                    keychain, never typed into the window.
+                  </p>
+                  <div class="connect__list" data-role="connect-list"></div>
+                  <div class="connect__actions" data-role="connect-new">
+                    <button class="btn btn--quiet btn--sm" type="button" data-act="new-connection">
+                      New connection…
+                    </button>
+                  </div>
+                  <form class="connect__form" data-role="connect-form" hidden>
+                    <div class="seg" role="group" aria-label="Protocol">
+                      <button class="seg__btn is-on" type="button" data-proto="SFTP">SFTP</button>
+                      <button class="seg__btn" type="button" data-proto="FTPS">FTPS</button>
+                      <button class="seg__btn" type="button" data-proto="FTP">FTP</button>
+                    </div>
+                    <label class="field">
+                      <svg class="ico ico--muted"><use href="#i-server" /></svg>
+                      <input
+                        class="mono"
+                        data-role="connect-host"
+                        type="text"
+                        placeholder="user@host:port"
+                        spellcheck="false"
+                        autocomplete="off"
+                      />
+                    </label>
+                    <p class="connect__note" data-role="connect-note" hidden></p>
+                    <div class="connect__actions connect__actions--end">
+                      <button class="btn btn--quiet btn--sm" type="button" data-act="cancel-connection">
+                        Cancel
+                      </button>
+                      <button
+                        class="btn btn--primary btn--sm"
+                        type="submit"
+                        data-role="connect-submit"
+                      >
+                        Connect
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+              <div class="pane__drop" data-role="remote-drop" aria-hidden="true" hidden></div>
+            </section>
+          </main>
+        </div>
+
+        <!-- Transfer queue ------------------------------------------------- -->
+        <section class="dock is-closed" id="dock" aria-label="Transfer queue">
+          <header class="dock__head">
+            <div class="dock__tabs" role="tablist" aria-label="Queue views">
+              <button class="tab is-active" role="tab" type="button" aria-selected="true">
+                Queue <span class="tab__count" data-role="tab-queue">3</span>
+              </button>
+              <button class="tab" role="tab" type="button" aria-selected="false">
+                Completed <span class="tab__count" data-role="tab-done">12</span>
+              </button>
+              <button class="tab" role="tab" type="button" aria-selected="false">
+                Failed <span class="tab__count tab__count--danger">1</span>
+              </button>
+            </div>
+            <div class="dock__agg">
+              <span class="dock__agg-label">4.2 MB/s</span>
+              <span class="meter meter--agg"><span class="meter__fill" style="width: 64%"></span></span>
+              <span class="dock__agg-value">64%</span>
+            </div>
+            <div class="dock__ctrl">
+              <button class="tb tb--icon tb--sm" type="button" title="Pause all">
+                <svg class="ico"><use href="#i-pause" /></svg>
+              </button>
+              <button class="btn btn--quiet btn--sm" type="button">Clear completed</button>
+              <button
+                class="icon-btn icon-btn--sm"
+                type="button"
+                data-act="close-queue"
+                title="Collapse queue"
+              >
+                <svg class="ico"><use href="#i-chevron-down" /></svg>
+              </button>
+            </div>
+          </header>
+          <div class="dock__list" data-role="dock-list"></div>
+        </section>
+
+        <!-- Status bar ---------------------------------------------------- -->
+        <footer class="statusbar">
+          <span class="statusbar__item" data-role="status-connection">
+            <span class="status-dot" data-role="status-dot" aria-hidden="true"></span>
+            <span data-role="status-connection-label">Not connected</span>
+          </span>
+          <span class="statusbar__sep" data-role="status-sep" aria-hidden="true"></span>
+          <span class="statusbar__item" data-role="status-security" hidden>
+            <svg class="ico"><use href="#i-shield" /></svg>
+            SFTP · chacha20-poly1305@openssh.com
+          </span>
+          <span class="statusbar__sep" aria-hidden="true"></span>
+          <span
+            class="statusbar__item statusbar__item--muted statusbar__item--grow"
+            data-role="status-message"
+          >
+            Ready
+          </span>
+          <span class="statusbar__spacer"></span>
+          <span class="statusbar__item statusbar__item--trailing" data-role="status-summary">
+            ↑ 2 · ↓ 1 active
+          </span>
+          <span class="statusbar__sep statusbar__sep--trailing" aria-hidden="true"></span>
+          <span class="statusbar__item statusbar__item--trailing mono" data-role="status-throughput">
+            12.4 MB/s
+          </span>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Review controls: deliberately outside the product window ---------- -->
+    <div class="review" role="region" aria-label="Prototype review controls">
+      <span class="review__label">Prototype</span>
+      <div class="seg" data-control="theme" role="group" aria-label="Theme">
+        <button class="seg__btn is-on" type="button" data-value="light">Light</button>
+        <button class="seg__btn" type="button" data-value="dark">Dark</button>
+      </div>
+      <div class="seg" data-control="os" role="group" aria-label="Window chrome">
+        <button class="seg__btn is-on" type="button" data-value="mac">macOS</button>
+        <button class="seg__btn" type="button" data-value="win">Windows / Linux</button>
+      </div>
+      <label class="review__check">
+        <input type="checkbox" data-control="dock" />
+        Queue dock
+      </label>
+      <span class="review__hint">Pick a saved server in the right pane · right-click a row for the menu</span>
+    </div>
+
+    <!-- Context menu / dialog / palette ----------------------------------- -->
+    <div class="menu" id="menu" role="menu" hidden></div>
+
+    <div class="dragghost" id="dragghost" aria-hidden="true" hidden></div>
+
+    <div class="scrim" id="scrim" hidden></div>
+
+    <div class="dialog" id="dialog" role="dialog" aria-modal="true" hidden></div>
+
+    <div class="palette" id="palette" role="dialog" aria-modal="true" hidden>
+      <div class="palette__field">
+        <svg class="ico ico--muted"><use href="#i-search" /></svg>
+        <input
+          type="text"
+          id="palette-input"
+          placeholder="Search servers, folders and actions"
+          aria-label="Command palette"
+          spellcheck="false"
+        />
+        <kbd class="kbd">Esc</kbd>
+      </div>
+      <div class="palette__list" id="palette-list" role="listbox"></div>
+    </div>
+
+    <script src="prototype.js"></script>
+  </body>
+</html>
