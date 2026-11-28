@@ -60,10 +60,10 @@
   }
 
   .integrity.ok {
-    color: var(--success, #0a7d32);
+    color: var(--success-text);
   }
 
   .integrity.broken {
-    color: var(--danger, #b00020);
+    color: var(--danger-text);
   }
 </style>

@@ -154,7 +154,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-md, 0.5rem);
-    box-shadow: var(--shadow-lg, 0 16px 40px rgb(0 0 0 / 0.25));
+    box-shadow: var(--shadow-menu);
   }
   input {
     padding: 0.5rem;

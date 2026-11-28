@@ -1,0 +1,18 @@
+/*
+ * Temporary compatibility layer (plan CT-1).
+ *
+ * The component port lands in slices, so between slices some components still
+ * read the pre-port token names. This file is the only place those names may
+ * appear, and each alias disappears when its last consumer is rewritten.
+ *
+ * Removal gate: delete this file and its @import in app.css once
+ * styles/retired-tokens.test.ts reports zero remaining consumers.
+ */
+
+:root {
+  --surface: var(--surface-base);
+  --surface-muted: var(--surface-sunken);
+  --text: var(--text-primary);
+  --text-muted: var(--text-secondary);
+  --border: var(--border-default);
+}

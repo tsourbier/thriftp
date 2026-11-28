@@ -173,7 +173,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm, 0.3rem);
-    box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 0.2));
+    box-shadow: var(--shadow-menu);
   }
   .overflow-menu button {
     text-align: left;
