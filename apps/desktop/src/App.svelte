@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import appIcon from "../src-tauri/icons/icon.png";
   import ConnectionEditor from "./components/connections/ConnectionEditor.svelte";
   import CredentialPrompt from "./components/connections/CredentialPrompt.svelte";
   import HostKeyPrompt from "./components/connections/HostKeyPrompt.svelte";
@@ -20,8 +19,10 @@
   import CredentialUnavailableBanner from "./components/server-favorites/CredentialUnavailableBanner.svelte";
   import CredentialImpactDialog from "./components/server-favorites/CredentialImpactDialog.svelte";
   import DeleteCredentialDialog from "./components/server-favorites/DeleteCredentialDialog.svelte";
-  import WorkspaceSidebar from "./components/workspace/WorkspaceSidebar.svelte";
   import ConnectionHub from "./components/workspace/ConnectionHub.svelte";
+  import AppShell from "./components/chrome/AppShell.svelte";
+  import Titlebar from "./components/chrome/Titlebar.svelte";
+  import StatusBar from "./components/chrome/StatusBar.svelte";
   import CommandPalette from "./components/workspace/CommandPalette.svelte";
   import {
     applyActiveConnections,
@@ -58,7 +59,8 @@
     clearHistory as clearConnectionHistoryStore,
     refreshHistory
   } from "./lib/workspace/history";
-  import { effectiveSidebarVisible, normalizeLayout } from "./lib/workspace/layout";
+  import { normalizeLayout } from "./lib/workspace/layout";
+  import { formatSpeed } from "./lib/transfers/stats";
   import { buildEntries, type CommandPaletteEntry } from "./lib/commands/registry";
   import type {
     BrowsingSession,
@@ -77,8 +79,8 @@
     QueueView,
     ReusableCredential,
     ServerFavoriteInput,
+    Protocol,
     ServerFavoriteView,
-    SidebarSectionKey,
     TransferView,
     WorkspaceLayout
   } from "./lib/ipc/types";
@@ -148,7 +150,7 @@
   let preferencesOpen = $state(false);
   let workspaceLayout = $state<WorkspaceLayout>({
     splitRatio: 0.5,
-    sidebarVisible: true,
+    sidebarVisible: false,
     sidebarSections: {
       servers: true,
       directoryFavorites: true,
@@ -156,16 +158,11 @@
     },
     hubTab: "favorites"
   });
-  let viewportWidth = $state(1200);
+  let dockOpen = $state(false);
   let paletteOpen = $state(false);
   let automationOpen = $state(false);
   let layoutSaveTimer: ReturnType<typeof setTimeout> | null = null;
   let refreshTick = $state(0);
-  let sidebarOverlay = $state(false);
-
-  const sidebarVisible = $derived(
-    sidebarOverlay || effectiveSidebarVisible(workspaceLayout, viewportWidth)
-  );
 
   onMount(() => {
     void refresh();
@@ -183,7 +180,6 @@
     void refreshHistory().catch((error) => {
       notice = detailsOf(error);
     });
-    viewportWidth = window.innerWidth;
     void loadPreferences().then((loaded) => {
       if (!loaded) {
         return;
@@ -351,24 +347,6 @@
 
   function setHubTab(tab: HubTab) {
     updateLayout({ hubTab: tab });
-  }
-
-  function toggleSidebar() {
-    if (sidebarOverlay) {
-      sidebarOverlay = false;
-      return;
-    }
-    if (!effectiveSidebarVisible(workspaceLayout, viewportWidth)) {
-      sidebarOverlay = true;
-      return;
-    }
-    updateLayout({ sidebarVisible: !workspaceLayout.sidebarVisible });
-  }
-
-  function toggleSidebarSection(key: SidebarSectionKey, value: boolean) {
-    updateLayout({
-      sidebarSections: { ...workspaceLayout.sidebarSections, [key]: value }
-    });
   }
 
   function commitSplit(ratio: number) {
@@ -981,6 +959,61 @@
     return profile?.displayName ?? tab.currentPath;
   }
 
+  const PROTOCOL_LABEL: Record<Protocol, string> = {
+    sftp: "SFTP",
+    ftpsExplicit: "FTPS",
+    ftpsImplicit: "FTPS",
+    ftp: "FTP"
+  };
+
+  const statusConnectionState = $derived(
+    !selectedConnection
+      ? ("disconnected" as const)
+      : selectedConnection.state === "connected"
+        ? ("connected" as const)
+        : selectedConnection.state === "error"
+          ? ("error" as const)
+          : ("connecting" as const)
+  );
+
+  const statusSecurityLabel = $derived(
+    selectedConnection
+      ? `${PROTOCOL_LABEL[selectedConnection.protocol]} · ${
+          selectedConnection.protocol === "ftp" ? "not encrypted" : "verified"
+        }`
+      : undefined
+  );
+
+  const activeTransfers = $derived(
+    transfers.filter((transfer) => transfer.state === "active").length
+  );
+  const pendingTransfers = $derived(
+    transfers.filter((transfer) => transfer.state === "pending").length
+  );
+  const totalSpeed = $derived(
+    transfers.reduce(
+      (total, transfer) =>
+        total + (transfer.state === "active" ? (transfer.speedBytesPerSecond ?? 0) : 0),
+      0
+    )
+  );
+
+  const statusSummary = $derived(
+    activeTransfers === 0
+      ? undefined
+      : `${activeTransfers} active${pendingTransfers > 0 ? `, ${pendingTransfers} queued` : ""}`
+  );
+
+  const statusThroughput = $derived(totalSpeed > 0 ? formatSpeed(totalSpeed) : undefined);
+
+  const statusMessage = $derived(notice?.message ?? transferNotice ?? undefined);
+
+  const dockLabel = $derived(
+    activeTransfers + pendingTransfers === 0
+      ? "Transfers"
+      : `Transfers · ${activeTransfers + pendingTransfers}`
+  );
+
   function selectedConnectionLabel() {
     const profile = profiles.find(
       (candidate) => candidate.id === selectedConnection?.profileId
@@ -1344,26 +1377,90 @@
   }
 </script>
 
-<svelte:window
-  onkeydown={handleGlobalKeydown}
-  onresize={() => (viewportWidth = window.innerWidth)}
-/>
+<svelte:window onkeydown={handleGlobalKeydown} />
 
-<main class="shell">
-  <header class="titlebar">
-    <div class="title-brand">
-      <img class="app-icon" src={appIcon} alt="" />
-      <h1>Thriftp</h1>
-    </div>
-    <div class="title-actions">
+{#snippet titlebarSlot()}
+  <Titlebar
+    title="Thriftp"
+    state={statusConnectionState}
+    statusLabel={selectedConnectionLabel() || "Not connected"}
+  >
+    {#snippet actions()}
       <button type="button" onclick={() => (preferencesOpen = true)}>Preferences</button>
       <button type="button" onclick={() => void openServerFavoriteDraft()}>
         New favorite
       </button>
-      <button onclick={() => (editor = { profile: null })}>New connection</button>
-    </div>
-  </header>
+      <button type="button" onclick={() => (editor = { profile: null })}>
+        New connection
+      </button>
+    {/snippet}
+  </Titlebar>
+{/snippet}
 
+{#snippet tabsSlot()}
+  <TabBar
+    {tabs}
+    activeId={activeTab?.id ?? null}
+    labelFor={tabLabel}
+    onselect={selectTab}
+    onclose={closeTab}
+    onadd={addTab}
+    connectedProfileIds={active.map((connection) => connection.profileId)}
+    onretry={retryTab}
+    onreopen={reopenTab}
+    canReopen={closedTabs.length > 0}
+  />
+  <RecoveryPanel
+    {transfers}
+    onresume={resumeTransfer}
+    onrestart={restartTransfer}
+    oncancel={cancelTransfer}
+    ondiscard={discardPartial}
+  />
+{/snippet}
+
+{#snippet toolbarSlot()}
+  {#if active.length > 0}
+    <div class="connection-picker">
+      <label>
+        Remote session
+        <select bind:value={selectedConnectionId} aria-label="Active connection">
+          {#each active as connection (connection.connectionId)}
+            {@const profile = profiles.find(
+              (candidate) => candidate.id === connection.profileId
+            )}
+            <option value={connection.connectionId}>
+              {profile?.displayName ?? connection.profileId} · {connection.state}
+            </option>
+          {/each}
+        </select>
+      </label>
+      <PaneLinkToggle linked={linkPanes} ontoggle={() => (linkPanes = !linkPanes)} />
+      <button type="button" onclick={() => void saveActiveAsFavorite()}>
+        Save as favorite
+      </button>
+    </div>
+  {/if}
+  <div class="toolbar-actions">
+    <button type="button" aria-expanded={dockOpen} onclick={() => (dockOpen = !dockOpen)}>
+      {dockLabel}
+    </button>
+  </div>
+{/snippet}
+
+{#snippet bannerSlot()}
+  {#if serverCredentialBanner}
+    <CredentialUnavailableBanner
+      code={serverCredentialBanner.code}
+      onretry={() => void loadServerFavorites()}
+      onrepair={() => {
+        if (serverCredentialBanner?.favorite) {
+          void openServerFavoriteEditor(serverCredentialBanner.favorite);
+        }
+        serverCredentialBanner = null;
+      }}
+    />
+  {/if}
   {#if notice}
     <div class="error" role="alert">
       <span>{notice.message}</span>
@@ -1376,166 +1473,104 @@
       <button type="button" onclick={() => (transferNotice = null)}>Dismiss</button>
     </div>
   {/if}
+{/snippet}
 
-  <div class="workspace">
-    <section class="server-favorites-panel" aria-label="Saved servers">
-      {#if serverCredentialBanner}
-        <CredentialUnavailableBanner
-          code={serverCredentialBanner.code}
-          onretry={() => void loadServerFavorites()}
-          onrepair={() => {
-            if (serverCredentialBanner?.favorite) {
-              void openServerFavoriteEditor(serverCredentialBanner.favorite);
-            }
-            serverCredentialBanner = null;
-          }}
-        />
-      {/if}
-      <WorkspaceSidebar
-        layout={workspaceLayout}
-        visible={sidebarVisible}
-        overlay={sidebarOverlay}
-        servers={$serverFavorites}
-        directoryFavorites={favorites}
-        automationEnabled={$automationStatus?.enabled ?? false}
-        oncollapse={toggleSidebar}
-        onreopen={toggleSidebar}
-        ontogglesection={toggleSidebarSection}
-        onconnect={connectServerFavorite}
-        onopenfavorite={openFavorite}
-        onedit={(favorite) => void openServerFavoriteEditor(favorite)}
-        ondelete={deleteServerFavorite}
-        onpin={pinServerFavorite}
-        oncreate={() => void openServerFavoriteDraft()}
-        onopenautomation={() => (automationOpen = true)}
-        onsavedirectoryfavorite={() => {
-          if (activeTab) {
-            favoritePath = activeTab.currentPath;
-          }
-        }}
-      />
-    </section>
+{#snippet panesSlot()}
+  {#snippet remoteFallback()}
+    <ConnectionHub
+      favorites={$serverFavorites}
+      history={$connectionHistory}
+      hubTab={workspaceLayout.hubTab}
+      onselecttab={setHubTab}
+      onconnect={connectServerFavorite}
+      onhistoryconnect={connectHistoryEntry}
+      onedit={(favorite) => void openServerFavoriteEditor(favorite)}
+      ondelete={deleteServerFavorite}
+      onpin={pinServerFavorite}
+      oncreate={() => void openServerFavoriteDraft()}
+      onclearhistory={clearConnectionHistory}
+    />
+  {/snippet}
+  <DualPane
+    connectionId={selectedConnection?.connectionId ?? null}
+    connectionLabel={selectedConnectionLabel()}
+    protocol={selectedConnection?.protocol ?? null}
+    transportWarning={selectedConnection?.transportWarning?.message ?? null}
+    profileId={selectedConnection?.profileId ?? null}
+    remotePath={activeTab?.currentPath ?? null}
+    localPath={activeTab?.localPath ?? "."}
+    tabId={activeTab?.id ?? null}
+    linked={linkPanes}
+    ondisconnect={() => {
+      if (selectedConnection) {
+        void disconnect(selectedConnection);
+      }
+    }}
+    localSelectedItems={activeTab?.localSelectedItems ?? []}
+    remoteSelectedItems={activeTab?.selectedItems ?? []}
+    splitRatio={workspaceLayout.splitRatio}
+    onsplitcommit={commitSplit}
+    {remoteFallback}
+    refreshSignal={refreshTick}
+    onlocalpathchange={updateActiveTabLocalPath}
+    onselectionchange={updateActiveTabSelection}
+    defaultShowHidden={activeTab?.viewSettings.showHidden ??
+      preferences?.showHiddenFiles ??
+      false}
+    defaultSortKey={activeTab?.viewSettings.sortKey ?? preferences?.sortKey ?? "name"}
+    defaultSortDirection={activeTab?.viewSettings.sortDirection ??
+      preferences?.sortDirection ??
+      "asc"}
+    defaultFilter={activeTab?.viewSettings.filter ?? ""}
+    onviewchange={updateActiveTabView}
+    onpreview={openPreview}
+    oninspect={(entry, source) => (inspector = { source, path: entry.path })}
+    ontransferstarted={refreshTransfers}
+    onremotepathchange={updateActiveTabPath}
+  />
+{/snippet}
 
-    <div class="browser-area">
-      <TabBar
-        {tabs}
-        activeId={activeTab?.id ?? null}
-        labelFor={tabLabel}
-        onselect={selectTab}
-        onclose={closeTab}
-        onadd={addTab}
-        connectedProfileIds={active.map((connection) => connection.profileId)}
-        onretry={retryTab}
-        onreopen={reopenTab}
-        canReopen={closedTabs.length > 0}
-      />
-      <RecoveryPanel
-        {transfers}
-        onresume={resumeTransfer}
-        onrestart={restartTransfer}
-        oncancel={cancelTransfer}
-        ondiscard={discardPartial}
-      />
-      {#if active.length > 0}
-        <div class="connection-picker">
-          <label>
-            Remote session
-            <select bind:value={selectedConnectionId} aria-label="Active connection">
-              {#each active as connection (connection.connectionId)}
-                {@const profile = profiles.find(
-                  (candidate) => candidate.id === connection.profileId
-                )}
-                <option value={connection.connectionId}>
-                  {profile?.displayName ?? connection.profileId} · {connection.state}
-                </option>
-              {/each}
-            </select>
-          </label>
-          <PaneLinkToggle linked={linkPanes} ontoggle={() => (linkPanes = !linkPanes)} />
-          <button type="button" onclick={() => void saveActiveAsFavorite()}>
-            Save as favorite
-          </button>
-        </div>
-        {#if selectedConnection?.transportWarning}
-          <p class="transport-warning" role="status">
-            {selectedConnection.transportWarning.message}
-          </p>
-        {/if}
-      {/if}
-      <div class="browser-body">
-        {#snippet remoteFallback()}
-          <ConnectionHub
-            favorites={$serverFavorites}
-            history={$connectionHistory}
-            hubTab={workspaceLayout.hubTab}
-            onselecttab={setHubTab}
-            onconnect={connectServerFavorite}
-            onhistoryconnect={connectHistoryEntry}
-            onedit={(favorite) => void openServerFavoriteEditor(favorite)}
-            ondelete={deleteServerFavorite}
-            onpin={pinServerFavorite}
-            oncreate={() => void openServerFavoriteDraft()}
-            onclearhistory={clearConnectionHistory}
-          />
-        {/snippet}
-        <DualPane
-          connectionId={selectedConnection?.connectionId ?? null}
-          connectionLabel={selectedConnectionLabel()}
-          profileId={selectedConnection?.profileId ?? null}
-          remotePath={activeTab?.currentPath ?? null}
-          localPath={activeTab?.localPath ?? "."}
-          tabId={activeTab?.id ?? null}
-          linked={linkPanes}
-          ondisconnect={() => {
-            if (selectedConnection) {
-              void disconnect(selectedConnection);
-            }
-          }}
-          localSelectedItems={activeTab?.localSelectedItems ?? []}
-          remoteSelectedItems={activeTab?.selectedItems ?? []}
-          splitRatio={workspaceLayout.splitRatio}
-          onsplitcommit={commitSplit}
-          {remoteFallback}
-          refreshSignal={refreshTick}
-          onlocalpathchange={updateActiveTabLocalPath}
-          onselectionchange={updateActiveTabSelection}
-          defaultShowHidden={activeTab?.viewSettings.showHidden ??
-            preferences?.showHiddenFiles ??
-            false}
-          defaultSortKey={activeTab?.viewSettings.sortKey ??
-            preferences?.sortKey ??
-            "name"}
-          defaultSortDirection={activeTab?.viewSettings.sortDirection ??
-            preferences?.sortDirection ??
-            "asc"}
-          defaultFilter={activeTab?.viewSettings.filter ?? ""}
-          onviewchange={updateActiveTabView}
-          onpreview={openPreview}
-          oninspect={(entry, source) => (inspector = { source, path: entry.path })}
-          ontransferstarted={refreshTransfers}
-          onremotepathchange={updateActiveTabPath}
-        />
-      </div>
-      <QueueManager
-        {transfers}
-        {queue}
-        {connectionStats}
-        onpausequeue={pauseQueue}
-        onresumequeue={resumeQueue}
-        onsetconcurrency={setConcurrency}
-        onsetbandwidth={setBandwidth}
-        onreorder={reorderTransfers}
-        onsetpriority={setPriority}
-        onpausetransfer={pauseTransfer}
-        onresumetransfer={resumeTransfer}
-        oncanceltransfer={cancelTransfer}
-        oncancelall={() => cancelAll(true)}
-        onclearhistory={clearHistory}
-        ondismiss={dismissTransfer}
-      />
-    </div>
-  </div>
-</main>
+{#snippet dockSlot()}
+  <QueueManager
+    {transfers}
+    {queue}
+    {connectionStats}
+    onpausequeue={pauseQueue}
+    onresumequeue={resumeQueue}
+    onsetconcurrency={setConcurrency}
+    onsetbandwidth={setBandwidth}
+    onreorder={reorderTransfers}
+    onsetpriority={setPriority}
+    onpausetransfer={pauseTransfer}
+    onresumetransfer={resumeTransfer}
+    oncanceltransfer={cancelTransfer}
+    oncancelall={() => cancelAll(true)}
+    onclearhistory={clearHistory}
+    ondismiss={dismissTransfer}
+  />
+{/snippet}
+
+{#snippet statusbarSlot()}
+  <StatusBar
+    connectionState={statusConnectionState}
+    connectionLabel={selectedConnectionLabel()}
+    securityLabel={statusSecurityLabel}
+    message={statusMessage}
+    summary={statusSummary}
+    throughput={statusThroughput}
+  />
+{/snippet}
+
+<AppShell
+  titlebar={titlebarSlot}
+  tabs={tabsSlot}
+  toolbar={toolbarSlot}
+  banner={bannerSlot}
+  panes={panesSlot}
+  dock={dockSlot}
+  statusbar={statusbarSlot}
+  {dockOpen}
+/>
 
 {#if automationOpen}
   <div
@@ -1880,38 +1915,11 @@
 {/if}
 
 <style>
-  .shell {
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    min-height: 0;
-    overflow: hidden;
-    font-family: system-ui, sans-serif;
-  }
-  .titlebar {
+  .toolbar-actions {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--border);
-  }
-  .title-brand {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .app-icon {
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 0.3rem;
-  }
-  .titlebar h1 {
-    font-size: 1rem;
-    margin: 0;
-  }
-  .title-actions {
-    display: flex;
-    gap: 0.5rem;
+    gap: var(--space-6);
+    margin-left: auto;
   }
   .preferences {
     display: grid;
@@ -1937,17 +1945,6 @@
     justify-content: flex-end;
     gap: 0.5rem;
   }
-  .workspace {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    position: relative;
-  }
-  .server-favorites-panel {
-    display: flex;
-    min-height: 0;
-  }
   .automation-panel {
     display: grid;
     gap: 0.5rem;
@@ -1969,21 +1966,6 @@
     margin: 0;
     font-size: 1rem;
   }
-  .browser-area {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .browser-body {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    min-width: 0;
-    overflow: hidden;
-  }
   .connection-picker {
     display: flex;
     flex-wrap: wrap;
@@ -1997,18 +1979,6 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-  }
-  .connection-picker button[aria-pressed="true"] {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .transport-warning {
-    margin: 0;
-    padding: 0.4rem 0.75rem;
-    background: var(--warning-bg);
-    color: var(--warning-text);
-    font-size: 0.8rem;
-    border-bottom: 1px solid var(--warning-text);
   }
   .transfer-notice {
     display: flex;

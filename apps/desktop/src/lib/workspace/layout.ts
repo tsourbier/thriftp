@@ -2,8 +2,11 @@ import type { HubTab, SidebarSectionKey, WorkspaceLayout } from "../ipc/types";
 
 export const MIN_SPLIT_RATIO = 0.2;
 export const MAX_SPLIT_RATIO = 0.8;
-export const MIN_PANE_WIDTH = 320;
-export const SIDEBAR_WIDTH = 240;
+
+/**
+ * Section keys retired with the sidebar. They stay normalized so an install that
+ * persisted them still loads, and are dropped in a later release (FR-087).
+ */
 export const SIDEBAR_SECTION_KEYS: SidebarSectionKey[] = [
   "servers",
   "directoryFavorites",
@@ -15,16 +18,6 @@ export function clampSplit(value: number): number {
     return 0.5;
   }
   return Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, value));
-}
-
-export function effectiveSidebarVisible(
-  layout: Pick<WorkspaceLayout, "sidebarVisible">,
-  viewportWidth: number
-): boolean {
-  if (!layout.sidebarVisible) {
-    return false;
-  }
-  return viewportWidth >= MIN_PANE_WIDTH * 2 + SIDEBAR_WIDTH;
 }
 
 export function applySplitKey(current: number, key: string, step = 0.02): number {
@@ -55,7 +48,7 @@ export function normalizeLayout(layout: WorkspaceLayout): WorkspaceLayout {
   }
   return {
     splitRatio: clampSplit(layout.splitRatio),
-    sidebarVisible: Boolean(layout.sidebarVisible),
+    sidebarVisible: false,
     sidebarSections: sections,
     hubTab: normalizeHubTab(layout.hubTab)
   };

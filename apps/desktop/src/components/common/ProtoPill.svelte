@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Protocol } from "../../lib/ipc/types";
 
-  let { protocol }: { protocol: Protocol } = $props();
+  let { protocol }: { protocol: Protocol | null | undefined } = $props();
 
   const LABELS: Record<Protocol, string> = {
     sftp: "SFTP",
@@ -14,6 +14,7 @@
   const family = $derived(
     protocol === "sftp" ? "sftp" : protocol === "ftp" ? "ftp" : "ftps"
   );
+  const text = $derived(protocol ? LABELS[protocol] : "—");
 </script>
 
 <span
@@ -22,7 +23,7 @@
   class:proto--ftps={family === "ftps"}
   class:proto--ftp={family === "ftp"}
 >
-  {LABELS[protocol]}
+  {text}
 </span>
 
 <style>
