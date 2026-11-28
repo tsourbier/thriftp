@@ -7,12 +7,12 @@
   import SecurityPrompt from "./components/connections/SecurityPrompt.svelte";
   import PaneWorkspace from "./components/pane/PaneWorkspace.svelte";
   import PreferencesDialog from "./components/workspace/PreferencesDialog.svelte";
-  import QuitPromptDialog from "./components/workspace/QuitPromptDialog.svelte";
+  import QuitConfirm from "./components/chrome/QuitConfirm.svelte";
   import { createPaneEngine } from "./lib/browser/pane-engine.svelte";
   import InternalPreview from "./components/previews/InternalPreview.svelte";
   import TransferDock from "./components/dock/TransferDock.svelte";
   import AutomationPanel from "./components/automation/AutomationPanel.svelte";
-  import RecoveryPanel from "./components/transfers/RecoveryPanel.svelte";
+  import RecoveryNotice from "./components/transfers/RecoveryNotice.svelte";
   import TabBar from "./components/tabs/TabBar.svelte";
   import SaveDirectoryFavoriteDialog from "./components/favorites/SaveDirectoryFavoriteDialog.svelte";
   import EditFavoriteDialog from "./components/server-favorites/EditFavoriteDialog.svelte";
@@ -24,6 +24,7 @@
   import ConnectView from "./components/connect/ConnectView.svelte";
   import AppShell from "./components/chrome/AppShell.svelte";
   import Titlebar from "./components/chrome/Titlebar.svelte";
+  import OverflowMenu from "./components/chrome/OverflowMenu.svelte";
   import StatusBar from "./components/chrome/StatusBar.svelte";
   import CommandPalette from "./components/workspace/CommandPalette.svelte";
   import {
@@ -42,7 +43,11 @@
   import { newTab, restoreTabs } from "./lib/tabs/restore";
   import { closeTab as closeTabInSet, reattachable } from "./lib/tabs/tab-set";
   import { localPlaces, type Place } from "./lib/browser/places";
-  import { prepareAndQuit } from "./lib/lifecycle/quit";
+  import {
+    cancelTransfersAndQuit,
+    hasBusyTransfers,
+    prepareAndQuit
+  } from "./lib/lifecycle/quit";
   import { subscribeTransferEvents } from "./lib/transfers/events";
   import { connectionStatistics } from "./lib/transfers/stats";
   import {
@@ -134,8 +139,8 @@
   let connectQuery = $state("");
   let favoritePath = $state<string | null>(null);
   let inspector = $state<{ source: BrowserSource; path: string } | null>(null);
-  let quitPrompt = $state(false);
-  let waitToQuit = $state(false);
+  /** idle → confirm (window close blocked) → waiting (queue draining). */
+  let quitStage = $state<"idle" | "confirm" | "waiting">("idle");
   let serverFavoriteEditor = $state<ServerFavoriteView | null>(null);
   let serverFavoriteDraft = $state<{
     initial?: Partial<ServerFavoriteView>;
@@ -175,6 +180,7 @@
     hubTab: "favorites"
   });
   let dockOpen = $state(false);
+  let dockTab = $state<"queue" | "completed" | "failed">("queue");
   let paletteOpen = $state(false);
   let automationOpen = $state(false);
   let layoutSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -197,7 +203,7 @@
       Boolean(deleteCredentialRequest) ||
       Boolean(serverCredentialRequest) ||
       Boolean(preview) ||
-      Boolean(quitPrompt) ||
+      quitStage === "confirm" ||
       preferencesOpen ||
       automationOpen
   );
@@ -279,12 +285,9 @@
     let unlistenClose: (() => void) | undefined;
     void getCurrentWindow()
       .onCloseRequested((event) => {
-        const busy = transfers.some((transfer) =>
-          ["pending", "active", "paused"].includes(transfer.state)
-        );
-        if (busy) {
+        if (hasBusyTransfers(transfers)) {
           event.preventDefault();
-          quitPrompt = true;
+          quitStage = "confirm";
         }
       })
       .then((unlisten) => {
@@ -319,31 +322,22 @@
     announce(transferNotice);
   });
 
+  // Quitting after "wait": the queue has drained, so finish the quit sequence.
   $effect(() => {
-    if (!waitToQuit) {
+    if (quitStage !== "waiting" || hasBusyTransfers(transfers)) {
       return;
     }
-    const busy = transfers.some((transfer) =>
-      ["pending", "active", "paused"].includes(transfer.state)
-    );
-    if (!busy) {
-      waitToQuit = false;
-      void prepareAndQuit();
-    }
+    quitStage = "idle";
+    void prepareAndQuit();
   });
 
   async function quitAfterCancelling() {
-    quitPrompt = false;
-    try {
-      await ipc.queueCancelAll(true);
-    } finally {
-      await prepareAndQuit();
-    }
+    quitStage = "idle";
+    await cancelTransfersAndQuit(() => ipc.queueCancelAll(true));
   }
 
   function waitForTransfers() {
-    quitPrompt = false;
-    waitToQuit = true;
+    quitStage = "waiting";
   }
 
   const selectedConnection = $derived(
@@ -1683,13 +1677,15 @@
     statusLabel={selectedConnectionLabel() || "Not connected"}
   >
     {#snippet actions()}
-      <button type="button" onclick={() => (preferencesOpen = true)}>Preferences</button>
-      <button type="button" onclick={() => void openServerFavoriteDraft()}>
-        New favorite
-      </button>
-      <button type="button" onclick={() => (editor = { profile: null })}>
-        New connection
-      </button>
+      <OverflowMenu
+        connected={Boolean(selectedConnection?.connectionId)}
+        onpreferences={() => (preferencesOpen = true)}
+        onautomation={() => (automationOpen = true)}
+        onnewconnection={() => (editor = { profile: null })}
+        onnewsavedserver={() => void openServerFavoriteDraft()}
+        onsaveactive={() => void saveActiveAsFavorite()}
+        onpalette={() => (paletteOpen = true)}
+      />
     {/snippet}
   </Titlebar>
 {/snippet}
@@ -1707,13 +1703,6 @@
     onretry={retryTab}
     onreopen={reopenTab}
     canReopen={closedTabs.length > 0}
-  />
-  <RecoveryPanel
-    {transfers}
-    onresume={resumeTransfer}
-    onrestart={restartTransfer}
-    oncancel={cancelTransfer}
-    ondiscard={discardPartial}
   />
 {/snippet}
 
@@ -1741,6 +1730,13 @@
 {/snippet}
 
 {#snippet bannerSlot()}
+  <RecoveryNotice
+    {transfers}
+    onreview={() => {
+      dockTab = "failed";
+      dockOpen = true;
+    }}
+  />
   {#if serverCredentialBanner}
     <CredentialUnavailableBanner
       code={serverCredentialBanner.code}
@@ -1818,6 +1814,7 @@
 
 {#snippet dockSlot()}
   <TransferDock
+    bind:tab={dockTab}
     {transfers}
     {queue}
     stats={connectionStats}
@@ -1989,11 +1986,11 @@
   />
 {/if}
 
-{#if quitPrompt}
-  <QuitPromptDialog
+{#if quitStage === "confirm"}
+  <QuitConfirm
     onwait={waitForTransfers}
     onquit={quitAfterCancelling}
-    oncancel={() => (quitPrompt = false)}
+    oncancel={() => (quitStage = "idle")}
   />
 {/if}
 

@@ -15,6 +15,7 @@
     queue,
     stats,
     collapsed = false,
+    tab = $bindable<DockTab>("queue"),
     onpausequeue,
     onresumequeue,
     onclearhistory,
@@ -35,6 +36,8 @@
     queue: QueueView | null;
     stats: ConnectionTransferStats[];
     collapsed?: boolean;
+    /** Active group; bindable so a notice can lead straight to the failed rows. */
+    tab?: DockTab;
     onpausequeue?: () => void;
     onresumequeue?: () => void;
     onclearhistory?: () => void;
@@ -64,7 +67,6 @@
     failed: "No failed transfers."
   };
 
-  let tab = $state<DockTab>("queue");
   let draggingId = $state<string | null>(null);
   let concurrency = $state(4);
   let bandwidthKb = $state(0);

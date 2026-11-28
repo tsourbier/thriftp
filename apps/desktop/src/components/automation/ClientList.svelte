@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from "../common/Button.svelte";
   import type { McpClientView, SessionView } from "../../lib/automation/types";
 
   let {
@@ -20,7 +21,7 @@
   }
 </script>
 
-<section class="automation-clients" aria-label="Enrolled MCP clients">
+<section class="clients" aria-label="Enrolled MCP clients">
   {#if clients.length === 0}
     <p class="empty">No MCP clients are enrolled.</p>
   {:else}
@@ -28,7 +29,7 @@
       {#each clients as client (client.id)}
         <li class:revoked={client.state === "revoked"}>
           <div class="identity">
-            <strong>{client.displayName}</strong>
+            <span class="name">{client.displayName}</span>
             <span class="fingerprint" title={client.fingerprint}>
               {client.fingerprint.slice(0, 16)}…
             </span>
@@ -38,21 +39,17 @@
             >
           </div>
           <div class="actions">
-            <button
-              type="button"
-              onclick={() => ondisconnect(client.fingerprint)}
-              aria-label={`Disconnect ${client.displayName}`}
+            <Button
+              size="sm"
+              ariaLabel={`Disconnect ${client.displayName}`}
+              onclick={() => ondisconnect(client.fingerprint)}>Disconnect</Button
             >
-              Disconnect
-            </button>
-            <button
-              type="button"
-              class="danger"
-              onclick={() => onrevoke(client.fingerprint)}
-              aria-label={`Revoke ${client.displayName}`}
+            <Button
+              size="sm"
+              variant="danger"
+              ariaLabel={`Revoke ${client.displayName}`}
+              onclick={() => onrevoke(client.fingerprint)}>Revoke</Button
             >
-              Revoke
-            </button>
           </div>
         </li>
       {/each}
@@ -61,31 +58,59 @@
 </section>
 
 <style>
-  .automation-clients ul {
+  .clients ul {
     list-style: none;
     margin: 0;
     padding: 0;
   }
 
-  .automation-clients li {
+  .clients li {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid var(--border, #ddd);
+    gap: var(--space-10);
+    padding: var(--space-6) 0;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .clients li.revoked .name {
+    color: var(--text-tertiary);
+  }
+
+  .identity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+
+  .name {
+    color: var(--text-primary);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+
+  .fingerprint,
+  .state,
+  .sessions {
+    color: var(--text-tertiary);
+    font-size: var(--text-2xs);
   }
 
   .fingerprint {
-    font-family: monospace;
-    color: var(--muted, #666);
+    font-family: var(--font-mono);
   }
 
   .actions {
     display: flex;
-    gap: 0.5rem;
+    flex: none;
+    gap: var(--space-6);
   }
 
-  .danger {
-    color: var(--danger-text);
+  .empty {
+    margin: 0;
+    color: var(--text-tertiary);
+    font-size: var(--text-sm);
   }
 </style>

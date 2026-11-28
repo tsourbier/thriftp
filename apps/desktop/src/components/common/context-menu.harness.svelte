@@ -1,20 +1,17 @@
 <script lang="ts">
   import ContextMenu from "./ContextMenu.svelte";
-  import type { MenuEntry, MenuItem } from "./menu-types";
+  import type { MenuEntry } from "./menu-types";
 
   let {
     onselect = () => {},
     onclose = () => {}
   }: {
-    onselect?: (item: MenuItem) => void;
+    onselect?: (id: string) => void;
     onclose?: () => void;
   } = $props();
 
   const entries: MenuEntry[] = [
-    {
-      kind: "item",
-      item: { id: "open", label: "Open", onselect: () => onselect("open") }
-    },
+    { kind: "item", item: { id: "open", label: "Open" } },
     {
       kind: "item",
       item: {
@@ -27,12 +24,7 @@
     { kind: "separator" },
     {
       kind: "item",
-      item: {
-        id: "delete",
-        label: "Delete from server…",
-        danger: true,
-        onselect: () => onselect("delete")
-      }
+      item: { id: "delete", label: "Delete from server…", danger: true }
     }
   ];
 </script>

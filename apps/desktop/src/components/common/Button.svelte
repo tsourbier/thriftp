@@ -9,6 +9,7 @@
     type = "button",
     form,
     title,
+    ariaLabel,
     onclick,
     children
   }: {
@@ -20,6 +21,8 @@
     /** Id of a form the button submits, for actions rendered outside it. */
     form?: string;
     title?: string;
+    /** Accessible name when the visible text is not enough on its own. */
+    ariaLabel?: string;
     onclick?: (event: MouseEvent) => void;
     children: Snippet;
   } = $props();
@@ -36,6 +39,7 @@
   {form}
   {disabled}
   {title}
+  aria-label={ariaLabel}
   onclick={(event) => onclick?.(event)}
 >
   {@render children()}

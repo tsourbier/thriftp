@@ -248,14 +248,14 @@ behaviour.
 
 ### Implementation for User Story 7
 
-- [ ] T079 [P] [US7] Create `components/chrome/OverflowMenu.svelte` with Preferences, Automation, connection profile management, and the other application-level actions, each with an accessible name (FR-006)
-- [ ] T080 [US7] Move the preferences and automation entry points out of the deleted sidebar into the overflow menu and confirm no capability is left unreachable
-- [ ] T081 [P] [US7] Restyle `components/inspector/Inspector.svelte` onto `Dialog.svelte`, keeping read-only local permissions, editable remote permissions, recursive apply, and path copy (FR-043)
-- [ ] T082 [P] [US7] Restyle `components/previews/InternalPreview.svelte` and keep the native-preview fallback behaviour unchanged
-- [ ] T083 [P] [US7] Restyle `components/automation/AutomationPanel.svelte`, `ClientList.svelte`, `AuditView.svelte`, and `PendingApprovalDialog.svelte` onto the shared primitives with default-disabled, local-only behaviour unchanged
-- [ ] T084 [US7] Add the non-covering recovery notice above the panes when interrupted transfers were restored, leading to the dock's recovery actions (FR-053)
-- [ ] T085 [US7] Create `components/chrome/QuitConfirm.svelte` on `Dialog.svelte` and move the inline `quitPrompt`/`waitToQuit`/`quitAfterCancelling`/`waitForTransfers` logic out of `App.svelte` into named functions in `lib/lifecycle/quit.ts` beside the existing `prepareAndQuit()`, so an active transfer offers wait or cancel and never quits silently; behaviour must stay identical and the window-close listener in `App.svelte` keeps working (FR-052)
-- [ ] T086 [US7] Update `components/inspector/inspector.test.ts`, `components/transfers/recovery.test.ts`, and `components/automation/automation.test.ts` for the new hosts, and verify the US7 independent test by hand
+- [X] T079 [P] [US7] Create `components/chrome/OverflowMenu.svelte` with Preferences, Automation, connection profile management, and the other application-level actions, each with an accessible name (FR-006)
+- [X] T080 [US7] Move the preferences and automation entry points out of the deleted sidebar into the overflow menu and confirm no capability is left unreachable
+- [X] T081 [P] [US7] Restyle `components/inspector/Inspector.svelte` onto `Dialog.svelte`, keeping read-only local permissions, editable remote permissions, recursive apply, and path copy (FR-043)
+- [X] T082 [P] [US7] Restyle `components/previews/InternalPreview.svelte` and keep the native-preview fallback behaviour unchanged
+- [X] T083 [P] [US7] Restyle `components/automation/AutomationPanel.svelte`, `ClientList.svelte`, `AuditView.svelte`, and `PendingApprovalDialog.svelte` onto the shared primitives with default-disabled, local-only behaviour unchanged
+- [X] T084 [US7] Add the non-covering recovery notice above the panes when interrupted transfers were restored, leading to the dock's recovery actions (FR-053)
+- [X] T085 [US7] Create `components/chrome/QuitConfirm.svelte` on `Dialog.svelte` and move the inline `quitPrompt`/`waitToQuit`/`quitAfterCancelling`/`waitForTransfers` logic out of `App.svelte` into named functions in `lib/lifecycle/quit.ts` beside the existing `prepareAndQuit()`, so an active transfer offers wait or cancel and never quits silently; behaviour must stay identical and the window-close listener in `App.svelte` keeps working (FR-052)
+- [X] T086 [US7] Update `components/inspector/inspector.test.ts`, `components/transfers/recovery.test.ts`, and `components/automation/automation.test.ts` for the new hosts, and verify the US7 independent test by hand
 
 **Checkpoint**: nothing that lived in the sidebar is unreachable.
 
