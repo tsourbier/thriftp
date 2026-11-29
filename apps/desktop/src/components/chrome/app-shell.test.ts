@@ -35,7 +35,7 @@ describe("AppShell", () => {
       }
     });
     expect(container.querySelector(".shell__area--tabs")).toBeNull();
-    expect(container.querySelector(".shell__area--dock")).toBeNull();
+    expect(container.querySelector(".shell__area--banner")).toBeNull();
 
     await rerender({
       titlebar: createSnippet("<span>Thriftp</span>"),
@@ -53,15 +53,34 @@ describe("AppShell", () => {
     expect(container.querySelector(".shell__area--statusbar")).not.toBeNull();
   });
 
-  it("keeps the dock collapsed while dockOpen is false", () => {
-    const { container } = render(AppShell, {
+  it("keeps the dock collapsed and inert while dockOpen is false", async () => {
+    // The row stays mounted so opening and closing animate on a real
+    // transition instead of popping; `inert` keeps it out of reach meanwhile.
+    const { container, rerender } = render(AppShell, {
       props: {
         titlebar: createSnippet("<span>Thriftp</span>"),
         panes: createSnippet("<div>panes</div>"),
-        dock: createSnippet("<div>dock</div>")
+        dock: createSnippet('<button type="button">Cancel all</button>')
       }
     });
-    expect(container.querySelector(".shell__area--dock")).toBeNull();
+
+    const area = container.querySelector(".shell__area--dock");
+    expect(area).not.toBeNull();
+    expect(area?.classList.contains("is-open")).toBe(false);
+    expect(area?.hasAttribute("inert")).toBe(true);
+    expect(area?.getAttribute("data-open")).toBe("false");
+
+    await rerender({
+      titlebar: createSnippet("<span>Thriftp</span>"),
+      panes: createSnippet("<div>panes</div>"),
+      dock: createSnippet('<button type="button">Cancel all</button>'),
+      dockOpen: true
+    });
+
+    const open = container.querySelector(".shell__area--dock");
+    expect(open?.classList.contains("is-open")).toBe(true);
+    expect(open?.hasAttribute("inert")).toBe(false);
+    expect(open?.getAttribute("data-open")).toBe("true");
   });
 });
 

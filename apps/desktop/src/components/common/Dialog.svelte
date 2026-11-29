@@ -84,6 +84,29 @@
     border-radius: var(--radius-lg);
     background: var(--surface-overlay);
     box-shadow: var(--shadow-dialog);
+    animation: dialog-in var(--dur-2) var(--ease-out);
+  }
+
+  .scrim {
+    animation: scrim-in var(--dur-2) var(--ease-out);
+  }
+
+  /* Overlays arrive with a short decelerate and nothing else. */
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, calc(-50% + 4px));
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, -50%);
+    }
+  }
+
+  @keyframes scrim-in {
+    from {
+      opacity: 0;
+    }
   }
 
   .dialog--wide {

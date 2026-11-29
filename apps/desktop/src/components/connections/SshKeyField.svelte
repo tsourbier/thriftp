@@ -121,39 +121,39 @@
 <style>
   .ssh-key-field {
     display: grid;
-    gap: 0.3rem;
+    gap: var(--space-4);
   }
   label {
-    font-size: 0.85rem;
+    font-size: var(--text-base);
   }
   .row {
     display: flex;
-    gap: 0.35rem;
+    gap: var(--space-4);
   }
   input {
     flex: 1;
     min-width: 0;
-    padding: 0.35rem;
+    padding: var(--space-6);
     font: inherit;
   }
   .key-button {
-    padding: 0.25rem 0.5rem;
+    padding: var(--space-4) var(--space-8);
     font: inherit;
     cursor: pointer;
   }
   .suggestions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
+    gap: var(--space-4);
   }
   .suggestion {
-    font-size: 0.78rem;
-    padding: 0.15rem 0.4rem;
+    font-size: var(--text-xs);
+    padding: var(--space-2) var(--space-6);
     cursor: pointer;
   }
   .validation {
     margin: 0;
     color: var(--danger-text);
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
   }
 </style>

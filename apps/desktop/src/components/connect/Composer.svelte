@@ -153,8 +153,9 @@
     background: var(--surface-base);
   }
   .composer__input:focus-within {
-    border-color: var(--accent);
-    outline: 1px solid var(--accent);
+    border-color: var(--border-accent);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
   }
   .composer__input input {
     flex: 1 1 auto;

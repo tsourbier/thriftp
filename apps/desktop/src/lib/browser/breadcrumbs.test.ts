@@ -15,6 +15,13 @@ describe("breadcrumbs", () => {
     expect(segments.at(-1)?.path).toBe("C:\\Users\\me\\Projects");
   });
 
+  it("shows the default local directory as Home", () => {
+    const segments = segmentsForPath(".");
+    expect(segments.map((segment) => segment.label)).toEqual(["Home"]);
+    expect(segments[0].isCurrent).toBe(true);
+    expect(segments[0].path).toBe(".");
+  });
+
   it("navigates to a selected ancestor", () => {
     const segments = segmentsForPath("/srv/www/app");
     expect(navigationTarget(segments, 2)).toBe("/srv/www");

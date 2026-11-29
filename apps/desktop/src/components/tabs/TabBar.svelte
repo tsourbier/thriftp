@@ -174,6 +174,19 @@
     color: inherit;
   }
 
+  /* The tab strip scrolls, so an offset ring is clipped on the first and last
+     tab; inset it inside the tab instead. */
+  .tab__button:focus-visible,
+  .tab__retry:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* The close button is an IconButton, so it keeps the global ring; the strip
+     gives it room to draw outside its own 20 px box. */
+  .tabstrip__scroll {
+    padding-block: 2px;
+  }
+
   .tab__label {
     overflow: hidden;
     text-overflow: ellipsis;

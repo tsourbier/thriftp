@@ -57,6 +57,10 @@ function windowsSegments(path: string): BreadcrumbSegment[] {
 }
 
 export function segmentsForPath(path: string): BreadcrumbSegment[] {
+  if (path === "." || path === "") {
+    // "." is the core's sentinel for the default local starting directory.
+    return [{ label: "Home", path: ".", isCurrent: true, fullPath: "Home" }];
+  }
   if (/^[A-Za-z]:[\\/]/.test(path)) {
     return windowsSegments(path);
   }

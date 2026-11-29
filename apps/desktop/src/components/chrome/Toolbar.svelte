@@ -289,6 +289,8 @@
   .field:focus-within {
     border-color: var(--border-accent);
     color: var(--accent-text);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
   }
   .field input {
     flex: 1;
