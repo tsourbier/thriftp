@@ -30,15 +30,15 @@
   .kbd-group {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--space-2);
   }
 
   .kbd {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 16px;
-    padding: 1px 4px;
+    min-width: var(--space-16);
+    padding: 1px var(--space-4);
     border: 1px solid var(--border-default);
     border-bottom-width: 2px;
     border-radius: var(--radius-xs);
@@ -47,7 +47,7 @@
     font-family: var(--font-ui);
     font-size: var(--text-2xs);
     font-weight: var(--weight-medium);
-    line-height: 1.3;
+    line-height: var(--leading-snug);
     white-space: nowrap;
   }
 </style>

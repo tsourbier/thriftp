@@ -277,7 +277,7 @@
   .rename-group label {
     display: grid;
     gap: 0.2rem;
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
   }
   .rename-group {
     display: flex;
@@ -286,11 +286,11 @@
     gap: 0.35rem;
   }
   h3 {
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
     margin: 0.4rem 0;
     color: var(--server-favorites-muted, GrayText);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: var(--tracking-wide);
   }
   ul {
     list-style: none;
@@ -306,7 +306,7 @@
     gap: 0.5rem;
     padding: 0.45rem;
     border: 1px solid var(--server-favorites-border, #d0d0d0);
-    border-radius: 0.35rem;
+    border-radius: var(--radius-md);
   }
   li.active {
     border-color: #3b82f6;
@@ -322,7 +322,7 @@
     min-width: 0;
   }
   .name {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     border: 0;
     background: transparent;
     padding: 0;
@@ -333,22 +333,22 @@
   button:focus-visible,
   select:focus-visible,
   input:focus-visible {
-    outline: 2px solid #3b82f6;
-    outline-offset: 2px;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
   }
   .meta,
   .credential,
   .group-label,
   .state,
   .error {
-    font-size: 0.78rem;
+    font-size: var(--text-sm);
   }
   .group-label {
     color: var(--server-favorites-group, #315b7d);
   }
   .state.connected {
     color: var(--server-favorites-connected, #1a5c1a);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
   .state.connecting {
     color: var(--server-favorites-warning, #8a5a00);
@@ -378,7 +378,7 @@
   }
   .confirm-delete p {
     margin: 0 0 0.4rem;
-    font-size: 0.85rem;
+    font-size: var(--text-base);
   }
   .empty {
     color: var(--server-favorites-muted, #666);

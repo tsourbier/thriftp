@@ -163,6 +163,14 @@
     border-radius: var(--radius-lg);
     background: var(--surface-overlay);
     box-shadow: var(--shadow-dialog);
+    animation: palette-in var(--dur-2) var(--ease-out);
+  }
+
+  @keyframes palette-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -4px);
+    }
   }
   .palette__field {
     display: flex;
@@ -172,6 +180,11 @@
     padding: 0 var(--space-12);
     border-bottom: 1px solid var(--border-default);
   }
+  .palette__field:focus-within {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
   .palette__field input {
     flex: 1 1 auto;
     border: 0;

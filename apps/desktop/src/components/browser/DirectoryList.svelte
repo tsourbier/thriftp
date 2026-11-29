@@ -168,7 +168,14 @@
     overflow-y: auto;
     overflow-x: hidden;
     padding: 3px var(--space-6);
-    outline: 0;
+  }
+
+  /* The viewport holds keyboard focus while arrow keys move the selection, so
+     it owns the ring. Inset by the ring width: the scroller would clip an
+     outer ring on the first and last row. */
+  .viewport:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
   }
   .row {
     position: absolute;

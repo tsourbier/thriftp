@@ -20,6 +20,22 @@
     dockOpen?: boolean;
     statusbar?: Snippet;
   } = $props();
+
+  /**
+   * The collapsed dock is clipped, not unmounted, so it still needs to leave the
+   * tab order and the accessibility tree.
+   */
+  function inertWhen(node: HTMLElement, inert: boolean) {
+    const apply = (on: boolean) => {
+      if (on) {
+        node.setAttribute("inert", "");
+      } else {
+        node.removeAttribute("inert");
+      }
+    };
+    apply(inert);
+    return { update: apply };
+  }
 </script>
 
 <div class="shell">
@@ -34,8 +50,15 @@
     <div class="shell__area shell__area--banner">{@render banner()}</div>
   {/if}
   <div class="shell__area shell__area--panes">{@render panes()}</div>
-  {#if dockOpen && dock}
-    <div class="shell__area shell__area--dock">{@render dock()}</div>
+  {#if dock}
+    <div
+      class="shell__area shell__area--dock"
+      class:is-open={dockOpen}
+      use:inertWhen={!dockOpen}
+      data-open={dockOpen}
+    >
+      {@render dock()}
+    </div>
   {/if}
   {#if statusbar}
     <div class="shell__area shell__area--statusbar">{@render statusbar()}</div>
@@ -83,8 +106,23 @@
   }
   .shell__area--dock {
     grid-area: dock;
+    overflow: hidden;
+    max-height: 0;
+    transition: max-height var(--dur-3) var(--ease-out);
+  }
+
+  /* The dock keeps its own `min(216px, 24vh)` cap, so the shell animates to
+     exactly that bound and the panes give the space back at the same rate. */
+  .shell__area--dock.is-open {
+    max-height: min(216px, 24vh);
   }
   .shell__area--statusbar {
     grid-area: statusbar;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shell__area--dock {
+      transition: none;
+    }
   }
 </style>

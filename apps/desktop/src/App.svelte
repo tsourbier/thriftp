@@ -243,6 +243,11 @@
         }
       });
     });
+    // Attached by hand rather than with `<svelte:window onkeydown>`: Svelte
+    // stamps every window-level event with the node that propagated it, so a
+    // second `<svelte:window onkeydown>` (BreadcrumbBar's `mod+l`) makes this
+    // listener skip its handler for every trusted key press.
+    window.addEventListener("keydown", handleGlobalKeydown);
     let dispose: (() => void) | undefined;
     void subscribeTransferEvents({
       onProgress: (event) => {
@@ -297,6 +302,7 @@
         // The window API is unavailable outside a Tauri runtime.
       });
     return () => {
+      window.removeEventListener("keydown", handleGlobalKeydown);
       dispose?.();
       unlistenClose?.();
     };
@@ -1668,11 +1674,9 @@
   }
 </script>
 
-<svelte:window onkeydown={handleGlobalKeydown} />
-
 {#snippet titlebarSlot()}
   <Titlebar
-    title="Thriftp"
+    title={selectedConnectionLabel() || "No connection"}
     state={statusConnectionState}
     statusLabel={selectedConnectionLabel() || "Not connected"}
   >

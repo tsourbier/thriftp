@@ -121,8 +121,8 @@
     color: var(--text-primary);
   }
   .col-sort__arrow {
-    font-size: 9px;
-    line-height: 1;
+    font-size: var(--text-2xs);
+    line-height: var(--leading-tight);
     color: var(--accent-text);
   }
 </style>

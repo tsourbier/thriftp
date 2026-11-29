@@ -42,6 +42,6 @@
   }
   .empty {
     color: GrayText;
-    font-size: 0.85rem;
+    font-size: var(--text-base);
   }
 </style>

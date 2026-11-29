@@ -226,13 +226,13 @@ contrast, type, motion, and focus rules.
 
 ### Implementation for User Story 6
 
-- [ ] T072 [P] [US6] Extend `styles/tokens.test.ts` with a WCAG AA contrast assertion over the documented text/background, status-pill, disabled, and focus-ring pairs in both themes (FR-066, SC-006)
-- [ ] T073 [US6] Add `prefers-reduced-motion` handling in `app.css` so menus, the dock, and overlays lose motion or reduce to opacity, and route all component transitions through the motion tokens (FR-070)
-- [ ] T074 [US6] Audit and fix the 2 px focus ring with offset on rows, buttons, tabs, the splitter, dock controls, and menu items in both themes, along with scrollbar, selection, and text rendering, all sourced from the token layer rather than hard-coded values (FR-071, FR-075, SC-007)
-- [ ] T075 [US6] Add `watchSystemTheme()` to `lib/theme/apply.ts` — a `matchMedia("(prefers-color-scheme: dark)")` change subscription that re-applies `data-theme` only while the preference is System — wire it from `main.ts`, and extend `lib/theme/theme.test.ts` to cover a live OS appearance change under the System preference, an explicit Light/Dark preference ignoring the OS, and that preference persisting across restart (FR-064, FR-065)
-- [ ] T076 [US6] Sweep the ported components for type scale, weight, tracking, radius, and elevation correctness, and remove any gradient, glow, glass, or shadow on an ordinary surface (FR-069, SC-015)
-- [ ] T077 [US6] Walk the design-system specimens at 900×600 and the default size in both themes, list every deviation, and fix them before closing the story; then complete the keyboard-only pass of SC-008 end to end and record it
-- [ ] T078 [US6] Confirm no flash of the wrong theme: `tokens.css` supplies a light default before the preference loads and `applyTheme` sets `data-theme` before first paint
+- [X] T072 [P] [US6] Extend `styles/tokens.test.ts` with a WCAG AA contrast assertion over the documented text/background, status-pill, disabled, and focus-ring pairs in both themes (FR-066, SC-006)
+- [X] T073 [US6] Add `prefers-reduced-motion` handling in `app.css` so menus, the dock, and overlays lose motion or reduce to opacity, and route all component transitions through the motion tokens (FR-070)
+- [X] T074 [US6] Audit and fix the 2 px focus ring with offset on rows, buttons, tabs, the splitter, dock controls, and menu items in both themes, along with scrollbar, selection, and text rendering, all sourced from the token layer rather than hard-coded values (FR-071, FR-075, SC-007)
+- [X] T075 [US6] Add `watchSystemTheme()` to `lib/theme/apply.ts` — a `matchMedia("(prefers-color-scheme: dark)")` change subscription that re-applies `data-theme` only while the preference is System — wire it from `main.ts`, and extend `lib/theme/theme.test.ts` to cover a live OS appearance change under the System preference, an explicit Light/Dark preference ignoring the OS, and that preference persisting across restart (FR-064, FR-065)
+- [X] T076 [US6] Sweep the ported components for type scale, weight, tracking, radius, and elevation correctness, and remove any gradient, glow, glass, or shadow on an ordinary surface (FR-069, SC-015)
+- [X] T077 [US6] Walk the design-system specimens at 900×600 and the default size in both themes, list every deviation, and fix them before closing the story; then complete the keyboard-only pass of SC-008 end to end and record it
+- [X] T078 [US6] Confirm no flash of the wrong theme: `tokens.css` supplies a light default before the preference loads and `applyTheme` sets `data-theme` before first paint
 
 **Checkpoint**: both themes are complete peers and measurable against the published contrast table.
 

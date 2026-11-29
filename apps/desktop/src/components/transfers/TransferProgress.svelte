@@ -118,20 +118,20 @@
     gap: 0.3rem;
     padding: 0.5rem;
     border: 1px solid #e0e0e0;
-    border-radius: 0.4rem;
+    border-radius: var(--radius-md);
   }
   header,
   footer {
     display: flex;
     justify-content: space-between;
     gap: 0.5rem;
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
   }
   .name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
   .state {
     color: GrayText;
@@ -142,14 +142,14 @@
   }
   .bar {
     height: 0.4rem;
-    border-radius: 0.2rem;
+    border-radius: var(--radius-xs);
     background: color-mix(in srgb, CanvasText 12%, Canvas);
     overflow: hidden;
   }
   .fill {
     height: 100%;
     background: Highlight;
-    transition: width 120ms linear;
+    transition: width var(--dur-2) var(--ease-out);
   }
   .meta {
     color: GrayText;
@@ -160,6 +160,6 @@
   }
   button {
     font: inherit;
-    font-size: 0.7rem;
+    font-size: var(--text-xs);
   }
 </style>

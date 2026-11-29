@@ -81,6 +81,10 @@
 
   const canTransfer = $derived(Boolean(connectionId));
 
+  function itemCountLabel(count: number): string {
+    return `${count} ${count === 1 ? "item" : "items"}`;
+  }
+
   function selectedCount(target: PaneState): number {
     return engine.selectedEntries(target).length;
   }
@@ -288,17 +292,15 @@
   {#snippet ident()}
     <PaneIdentity
       tag={isLocal ? "Local" : "Remote"}
-      icon={isLocal ? "folder" : "server"}
+      icon={isLocal ? "folder" : connectionId ? "server" : undefined}
       title={isLocal
         ? state.path === "."
           ? "Home"
           : state.path
         : connectionLabel || "Not connected"}
-      count={isLocal || connectionId ? entries.length : 0}
+      count={isLocal || connectionId ? itemCountLabel(entries.length) : undefined}
     >
-      {#if isLocal}
-        <span class="pane-path">{state.path}</span>
-      {:else if connectionId}
+      {#if !isLocal && connectionId}
         <ProtoPill {protocol} />
         <SecurityChip {protocol} />
         {#if linked}
@@ -498,13 +500,6 @@
     border: 1px solid var(--border-default);
     border-radius: var(--radius-full);
     padding: 0 var(--space-6);
-  }
-  .pane-path {
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .banner-action {
     font: inherit;

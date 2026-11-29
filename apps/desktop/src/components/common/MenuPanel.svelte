@@ -125,6 +125,16 @@
     border-radius: var(--radius-md);
     background: var(--surface-overlay);
     box-shadow: var(--shadow-menu);
+    animation: menu-in var(--dur-1) var(--ease-out);
+  }
+
+  /* Menus fade in at 90 ms and never move: the design system allows no
+     second spring, and a fade collapses cleanly to nothing for reduced
+     motion. */
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+    }
   }
 
   .menu--start {

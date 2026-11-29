@@ -28,7 +28,7 @@
 <style>
   .banner {
     border: 1px solid #d0a000;
-    border-radius: 0.4rem;
+    border-radius: var(--radius-md);
     padding: 0.6rem;
     background: #fff8e1;
     color: #5c4300;
